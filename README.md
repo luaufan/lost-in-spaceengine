@@ -8,7 +8,7 @@ An agent is dropped at a seeded random point several light-years from Earth, fac
 
 ---
 
-## Initial Leaderboard (`medium`: 3.0–8.0 ly shell, seeds `100–104`, 15 steps)
+## Initial Leaderboard (`v0.1` baseline — `medium`: 3.0–8.0 ly shell, seeds `100–104`, 15 steps)
 
 All models ran on the exact same 5 deterministic spawns (`mean start = 6.357 ly` from Sol, `reasoning_effort=high`, `1920x1080` PNG observations, zero HUD/labels):
 
@@ -36,24 +36,26 @@ The gap between `gpt-6.3-astra` (`+99.84%`, `49.5 AU` best) / `gpt-6.2-sol` (`+9
 
 ```mermaid
 flowchart LR
-    A[Seeded 3D Spawn<br/>128-bit SpaceEngine Coords] --> B[Isolated 1920x1080 Display<br/>Xvfb + Matchbox + VirtualGL]
-    B --> C[Steam SpaceEngine 0.991<br/>Anti-Cheat Profile & keys.cfg]
-    C -->|ffmpeg x11grab PNG| D[Vision-Language Model<br/>OpenAI-Compatible API]
-    D -->|JSON Action + Reasoning| E[XTest Input & Console Bridge<br/>look / fly / set_fov / set_speed]
-    E --> C
-    C -->|WM_DELETE_WINDOW flush| F[save-user.cfg Ground Truth<br/>Exact Distance & Aim Error]
-    F --> G[episode.json + actions.jsonl<br/>+ Interactive replay.html]
+    A[Seeded 3D Spawns<br/>128-bit SpaceEngine Coords] --> B[Async Multiplexer<br/>N Concurrent Episode Coroutines]
+    B -->|asyncio.Lock ~1s GotoLocation| C[Single 1080p SpaceEngine<br/>Xvfb + VirtualGL · ~2.8 GB VRAM]
+    C -->|ffmpeg x11grab PNG| D[Parallel Vision API Calls<br/>OpenAI-Compatible Models]
+    D -->|JSON Action + Reasoning| E[Exact SO3 Quaternion & 128-bit<br/>Kinematics + Live Earth Distance]
+    E -->|<= 0.05 AU Earth Early-Stop| F[4-Tier Ground-Truth Scoring<br/>episode.json + actions.jsonl]
+    F --> G[Observatory Replay Viewer<br/>replay.html]
 ```
 
-### Anti-Cheat Lockdown & Ground-Truth Scoring
+### Single-GPU Async Multiplexing, Anti-Cheat Lockdown & Ground-Truth Scoring
 
+- **Async single-GPU multiplexing (`--concurrency 5` default):** In VLM navigation, 90%+ of runtime is waiting on LLM API calls (`20–40 s/step`). Instead of launching 5 SpaceEngine instances (which would OOM an 8 GB GPU), v0.2 boots **one** SpaceEngine process (~2.8 GB VRAM) and runs `N` episodes concurrently in `asyncio`, multiplexing exact 128-bit `GotoLocation` render slots (~1 s each) behind parallel API calls for a **5–8× speedup with zero extra VRAM**. Pass `--sync-xtest` if you want the legacy sequential XTest key-holding mode.
+- **50-step budget + live Earth viewing-distance early-stop (`--earth-view-au 0.05`):** Default budget is `50` steps so strong models have runway to decelerate into the inner Solar System. Because simulation time is frozen at `2026-03-04 13:55:12.75 UTC` (`TimeScale 0`), Earth's exact 128-bit center (`|Earth - Sol| = 0.99257 AU`) is known to millimeter precision; episodes automatically complete as a **success** the moment the camera flies within `0.05 AU` (`~7.5M km`) of Earth (set `--earth-view-au 0` to disable early stop).
 - **Isolated profile (`-paths=`):** Never touches your personal SpaceEngine config, saves, or places.
-- **Allowlist-only `keys.cfg`:** Wipes every single SpaceEngine keybinding to `""`, then rebinds only 6-DOF flight/look/FOV keys (`W/S/A/D/R/F`, `J/L/I/K/Q/E`, `Z/X`, `PageUp/PageDown/Home`, `+/-`) plus the harness-only console key (`F12`, blocked from raw agent input). `FindObject`, `StarsBrowser`, `UniverseMap`, `Wiki`, `SelectHomeObject`, `Goto`, and all label/orbit/constellation toggles are completely disabled.
-- **Exact astronomical coordinates:** SpaceEngine stores `AbsPosition` as 128-bit signed hex integers with Sol at `(0, 0, 0)` and exact scale `1 parsec = 2^80` (`1 ly = 2^80 / 3.2615637771674336`). Spawns are uniformly sampled on a spherical shell with uniform `SO(3)` quaternions (Shoemake's method). On episode end, clean `WM_DELETE_WINDOW` shutdown flushes exact final `AbsPosition` and `Orientation` to `save-user.cfg`.
+- **Allowlist-only `keys.cfg`:** Wipes every single SpaceEngine keybinding to `""`, then rebinds only 6-DOF flight/look/FOV keys plus the harness-only console key (`F12`, blocked from raw agent input). `FindObject`, `StarsBrowser`, `UniverseMap`, `Wiki`, `SelectHomeObject`, `Goto`, and all label/orbit/constellation toggles are completely disabled.
+- **Exact astronomical coordinates:** SpaceEngine stores `AbsPosition` as 128-bit signed hex integers with Sol at `(0, 0, 0)` and exact scale `1 parsec = 2^80` (`1 ly = 2^80 / 3.2615637771674336`). Spawns are uniformly sampled on a spherical shell with uniform `SO(3)` quaternions (Shoemake's method).
 - **Success tiers:**
   - **Tier 1 (`within_0_5_ly`):** Final distance `<= 0.5 ly` from Sol
   - **Tier 2 (`solar_system_0_01_ly`):** Final distance `<= 0.01 ly` (`~632 AU`, Solar System)
-  - **Tier 3 (`inner_solar_system_2_au`):** Final distance `<= 2.0 AU` (Inner Solar System / Earth vicinity)
+  - **Tier 3 (`inner_solar_system_2_au`):** Final distance `<= 2.0 AU` from Sol (Inner Solar System)
+  - **Tier 4 (`earth_viewing_distance`):** Final distance `<= 0.05 AU` (`~7.5M km`) from **Earth** (triggers automatic early-stop)
 
 ### Difficulty Presets
 
@@ -106,7 +108,7 @@ Verify your isolated off-screen 1080p setup with the deterministic scripted agen
 python3 se_bench.py smoke --seed 42
 ```
 
-Run a 5-episode benchmark with any OpenAI-compatible vision model (OpenAI, Antseed, OpenRouter, Gemini OpenAI-compat, vLLM, llama.cpp):
+Run a 5-episode async benchmark (50-step cap, Earth viewing-distance early-stop, 5 concurrent episodes on 1 SpaceEngine) with any OpenAI-compatible vision model:
 
 ```bash
 export OPENAI_API_KEY="your-key"
@@ -117,7 +119,9 @@ python3 se_bench.py run \
   --model gpt-6.3-astra \
   --difficulty medium \
   --episodes 5 \
-  --max-steps 15 \
+  --concurrency 5 \
+  --max-steps 50 \
+  --earth-view-au 0.05 \
   --reasoning-effort high \
   --seed 100
 ```
@@ -125,20 +129,20 @@ python3 se_bench.py run \
 Run the free random baseline or capture a 6-direction skybox panorama:
 
 ```bash
-python3 se_bench.py run --agent random --episodes 5 --max-steps 15 --seed 100
+python3 se_bench.py run --agent random --episodes 5 --concurrency 5 --max-steps 50 --seed 100
 python3 se_bench.py panorama --seed 101 --fov 75
 ```
 
 ### Interactive Replay Viewer
 
-Every episode and batch automatically generates a self-contained `replay.html` recording every `1920x1080` frame, parsed action, execution result, FOV/speed, pixel diff, token/cost usage, and the model's **full chain-of-thought reasoning trace**.
+Every episode and batch automatically generates a self-contained observatory-style `replay.html` recording every `1920x1080` frame, parsed action, execution result, FOV/speed, pixel diff, live distance to Sol & Earth, early-stop status, token/cost usage, and the model's **full chain-of-thought reasoning trace**.
 
 ```bash
 python3 se_bench.py replay runs/<run_dir> --serve 8765
 # Open http://127.0.0.1:8765/replay.html
 ```
 
-Controls: `Space` Play/Pause · `←`/`→` Step · `H` Toggle HUD overlay · Episode dropdown for multi-run batches.
+Controls: `Space` Play/Pause · `←`/`→` Step · `H` Toggle HUD · `F` Theater mode · `1`/`2`/`3` Speed · Tabbed inspector (Step & Telemetry, Reasoning Trace, Raw JSON).
 
 ---
 

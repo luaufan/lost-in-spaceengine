@@ -1,4 +1,4 @@
-"""Exact SpaceEngine 128-bit fixed-point coordinate math, difficulty presets, spawn sampling, and scoring."""
+"""Exact SpaceEngine 128-bit fixed-point coordinate math, quaternion kinematics, spawn sampling, and scoring."""
 
 from __future__ import annotations
 
@@ -17,6 +17,15 @@ AU_PER_LY: float = AU_PER_PC / LY_PER_PC
 DEFAULT_EPOCH: str = "2026.03.04 13:55:12.75"
 DEFAULT_TIME_HEX: str = "+258DB0147B748B3CD55388C528"
 
+# Exact 128-bit center of Earth at DEFAULT_EPOCH (TimeScale=0), measured directly from SpaceEngine 0.991
+# (|Earth - Sol| = 0.99257175 AU on 2026-03-04 13:55:12.75 UTC).
+EARTH_ABS_POS: tuple[int, int, int] = (
+    1472672515530645248,
+    639199667622802816,
+    -5591598307556031488,
+)
+EARTH_VIEW_AU_DEFAULT: float = 0.05  # ~7.5 million km (~20x lunar distance); Earth visibly resolvable
+
 DIFFICULTY_PRESETS: dict[str, dict[str, float]] = {
     "easy": {"min_ly": 0.5, "max_ly": 2.0, "init_speed": 0.25},
     "medium": {"min_ly": 3.0, "max_ly": 8.0, "init_speed": 0.5},
@@ -28,7 +37,7 @@ DIFFICULTY_PRESETS: dict[str, dict[str, float]] = {
 class SpawnSpec:
     seed: int
     abs_pos: tuple[int, int, int]
-    orientation: tuple[float, float, float, float]  # (x, y, z, w)
+    orientation: tuple[float, float, float, float]  # SpaceEngine (w, x, y, z)
     velocity_ly_s: float
     fov_deg: float
     dist_sol_ly: float
@@ -41,11 +50,39 @@ class SpawnSpec:
             "difficulty": self.difficulty,
             "abs_pos_hex": [fmt_hex(v) for v in self.abs_pos],
             "pos_ly": [round(x_ly, 6), round(y_ly, 6), round(z_ly, 6)],
-            "orientation_xyzw": [round(v, 8) for v in self.orientation],
+            "orientation_wxyz": [round(v, 8) for v in self.orientation],
             "velocity_ly_s": self.velocity_ly_s,
             "fov_deg": self.fov_deg,
             "dist_sol_ly": round(self.dist_sol_ly, 6),
+            "dist_earth_au": round(dist_earth_au(self.abs_pos), 3),
         }
+
+
+@dataclasses.dataclass
+class CameraPose:
+    """Exact live 128-bit SpaceEngine camera state used by the async multiplexer."""
+
+    abs_pos: tuple[int, int, int]
+    orientation: tuple[float, float, float, float]  # SpaceEngine (w, x, y, z)
+    velocity_ly_s: float
+    fov_deg: float
+
+    @classmethod
+    def from_spawn(cls, spawn: SpawnSpec) -> "CameraPose":
+        return cls(
+            abs_pos=spawn.abs_pos,
+            orientation=quat_normalize(spawn.orientation),
+            velocity_ly_s=spawn.velocity_ly_s,
+            fov_deg=spawn.fov_deg,
+        )
+
+    def to_save_state(self) -> "SaveState":
+        return SaveState(
+            abs_pos=self.abs_pos,
+            orientation=self.orientation,
+            velocity_pc_s=ly_to_pc(self.velocity_ly_s),
+            ref_body="Sun",
+        )
 
 
 def fmt_hex(value: int) -> str:
@@ -67,18 +104,196 @@ def dist_sol_ly(pos: tuple[int, int, int]) -> float:
     return math.sqrt(x * x + y * y + z * z)
 
 
+def dist_sol_au(pos: tuple[int, int, int]) -> float:
+    return dist_sol_ly(pos) * AU_PER_LY
+
+
 def dist_between_ly(a: tuple[int, int, int], b: tuple[int, int, int]) -> float:
-    ax, ay, az = pos_to_ly(a)
-    bx, by, bz = pos_to_ly(b)
-    return math.sqrt((ax - bx) ** 2 + (ay - by) ** 2 + (az - bz) ** 2)
+    scale = LY_PER_PC / float(PC_UNIT)
+    dx = (a[0] - b[0]) * scale
+    dy = (a[1] - b[1]) * scale
+    dz = (a[2] - b[2]) * scale
+    return math.sqrt(dx * dx + dy * dy + dz * dz)
+
+
+def dist_earth_au(pos: tuple[int, int, int]) -> float:
+    """Exact distance in AU from `pos` to Earth's 128-bit center at DEFAULT_EPOCH."""
+    scale = AU_PER_PC / float(PC_UNIT)
+    dx = (pos[0] - EARTH_ABS_POS[0]) * scale
+    dy = (pos[1] - EARTH_ABS_POS[1]) * scale
+    dz = (pos[2] - EARTH_ABS_POS[2]) * scale
+    return math.sqrt(dx * dx + dy * dy + dz * dz)
 
 
 def ly_to_pc(ly: float) -> float:
     return ly / LY_PER_PC
 
 
+# ---- SpaceEngine Quaternion Kinematics (empirically calibrated against SpaceEngine 0.991) ----
+# SpaceEngine stores Orientation/Rot in (w, x, y, z) order with OpenGL right-handed camera axes:
+#   local right   = (+1,  0,  0)  [D]
+#   local up      = ( 0, +1,  0)  [R]
+#   local forward = ( 0,  0, -1)  [W]
+# Intrinsic camera rotations right-multiply q_new = quat_mul(q, q_delta):
+#   yaw_deg   > 0 (turn right, L):  rotate by -yaw_deg   about local +Y
+#   pitch_deg > 0 (pitch up,   I):  rotate by +pitch_deg about local +X
+#   roll_deg  > 0 (roll CW,    E):  rotate by -roll_deg  about local +Z
+
+
+def quat_normalize(q: tuple[float, float, float, float]) -> tuple[float, float, float, float]:
+    w, x, y, z = q
+    n = math.sqrt(w * w + x * x + y * y + z * z)
+    if n < 1e-15:
+        return (1.0, 0.0, 0.0, 0.0)
+    return (w / n, x / n, y / n, z / n)
+
+
+def quat_mul(
+    a: tuple[float, float, float, float], b: tuple[float, float, float, float]
+) -> tuple[float, float, float, float]:
+    aw, ax, ay, az = a
+    bw, bx, by, bz = b
+    return (
+        aw * bw - ax * bx - ay * by - az * bz,
+        aw * bx + ax * bw + ay * bz - az * by,
+        aw * by - ax * bz + ay * bw + az * bx,
+        aw * bz + ax * by - ay * bx + az * bw,
+    )
+
+
+def quat_rotate(q: tuple[float, float, float, float], v: tuple[float, float, float]) -> tuple[float, float, float]:
+    """Rotate local 3-vector `v` into world space via q * (0, v) * q*."""
+    w, x, y, z = q
+    vx, vy, vz = v
+    tx = 2.0 * (y * vz - z * vy)
+    ty = 2.0 * (z * vx - x * vz)
+    tz = 2.0 * (x * vy - y * vx)
+    return (
+        vx + w * tx + (y * tz - z * ty),
+        vy + w * ty + (z * tx - x * tz),
+        vz + w * tz + (x * ty - y * tx),
+    )
+
+
+def apply_look(
+    pose: CameraPose, yaw_deg: float = 0.0, pitch_deg: float = 0.0, roll_deg: float = 0.0
+) -> CameraPose:
+    q = pose.orientation
+    if abs(yaw_deg) > 1e-6:
+        half = math.radians(-yaw_deg) * 0.5
+        q = quat_mul(q, (math.cos(half), 0.0, math.sin(half), 0.0))
+    if abs(pitch_deg) > 1e-6:
+        half = math.radians(pitch_deg) * 0.5
+        q = quat_mul(q, (math.cos(half), math.sin(half), 0.0, 0.0))
+    if abs(roll_deg) > 1e-6:
+        half = math.radians(-roll_deg) * 0.5
+        q = quat_mul(q, (math.cos(half), 0.0, 0.0, math.sin(half)))
+    return CameraPose(
+        abs_pos=pose.abs_pos,
+        orientation=quat_normalize(q),
+        velocity_ly_s=pose.velocity_ly_s,
+        fov_deg=pose.fov_deg,
+    )
+
+
+_LOCAL_FLY_DIRS: dict[str, tuple[float, float, float]] = {
+    "forward": (0.0, 0.0, -1.0),
+    "back": (0.0, 0.0, 1.0),
+    "right": (1.0, 0.0, 0.0),
+    "left": (-1.0, 0.0, 0.0),
+    "up": (0.0, 1.0, 0.0),
+    "down": (0.0, -1.0, 0.0),
+}
+
+
+def apply_fly(pose: CameraPose, direction: str, duration_s: float) -> tuple[CameraPose, float]:
+    local_dir = _LOCAL_FLY_DIRS.get(direction)
+    if local_dir is None:
+        raise ValueError(f"Invalid fly direction: {direction!r}")
+    dist_ly = duration_s * pose.velocity_ly_s
+    wx, wy, wz = quat_rotate(pose.orientation, local_dir)
+    dx, dy, dz = ly_to_pos(wx * dist_ly, wy * dist_ly, wz * dist_ly)
+    new_pos = (pose.abs_pos[0] + dx, pose.abs_pos[1] + dy, pose.abs_pos[2] + dz)
+    return (
+        CameraPose(
+            abs_pos=new_pos,
+            orientation=pose.orientation,
+            velocity_ly_s=pose.velocity_ly_s,
+            fov_deg=pose.fov_deg,
+        ),
+        dist_ly,
+    )
+
+
+def apply_pose_action(pose: CameraPose, action: dict) -> tuple[CameraPose, dict, bool]:
+    """Apply an agent action analytically to `pose`.
+
+    Returns `(new_pose, exec_result, needs_rerender)`.
+    """
+    if isinstance(action.get("action"), dict):
+        action = action["action"]
+    kind = str(action.get("action", "")).strip().lower()
+    result: dict = {"action": kind, "status": "ok"}
+
+    if kind == "look":
+        yaw = max(-180.0, min(180.0, float(action.get("yaw_deg", 0.0))))
+        pitch = max(-90.0, min(90.0, float(action.get("pitch_deg", 0.0))))
+        roll = max(-180.0, min(180.0, float(action.get("roll_deg", 0.0))))
+        new_pose = apply_look(pose, yaw_deg=yaw, pitch_deg=pitch, roll_deg=roll)
+        result.update({"yaw_deg": yaw, "pitch_deg": pitch, "roll_deg": roll})
+        return new_pose, result, True
+
+    if kind == "fly":
+        direction = str(action.get("direction", "forward")).strip().lower()
+        duration = max(0.05, min(8.0, float(action.get("duration_s", 1.0))))
+        new_pose, dist_ly = apply_fly(pose, direction, duration)
+        result.update(
+            {
+                "direction": direction,
+                "duration_s": duration,
+                "approx_distance_ly": round(dist_ly, 9),
+            }
+        )
+        return new_pose, result, True
+
+    if kind == "set_speed":
+        clamped = max(1e-10, min(10.0, float(action.get("ly_per_sec", 0.5))))
+        new_pose = CameraPose(
+            abs_pos=pose.abs_pos,
+            orientation=pose.orientation,
+            velocity_ly_s=clamped,
+            fov_deg=pose.fov_deg,
+        )
+        result["ly_per_sec"] = clamped
+        # Speed change does not alter the rendered sky; skip redundant GPU render on next step!
+        return new_pose, result, False
+
+    if kind == "set_fov":
+        clamped = max(0.5, min(110.0, float(action.get("fov_deg", 45.0))))
+        new_pose = CameraPose(
+            abs_pos=pose.abs_pos,
+            orientation=pose.orientation,
+            velocity_ly_s=pose.velocity_ly_s,
+            fov_deg=clamped,
+        )
+        result["fov_deg"] = clamped
+        return new_pose, result, True
+
+    if kind == "wait":
+        duration = max(0.05, min(5.0, float(action.get("duration_s", 0.5))))
+        result["duration_s"] = duration
+        return pose, result, False
+
+    if kind == "declare_found":
+        result["reasoning"] = str(action.get("reasoning", ""))
+        result["terminal"] = True
+        return pose, result, False
+
+    raise ValueError(f"Unknown action type: {kind!r}")
+
+
 def random_unit_quaternion(rng: random.Random) -> tuple[float, float, float, float]:
-    """Uniform random unit quaternion (x, y, z, w) on SO(3) via Shoemake's method."""
+    """Uniform random unit quaternion on SO(3) via Shoemake's method (deterministic with existing seeds)."""
     u1 = rng.random()
     u2 = rng.random() * 2.0 * math.pi
     u3 = rng.random() * 2.0 * math.pi
@@ -119,7 +334,7 @@ def sample_spawn(
 
 def build_save_user_cfg(spawn: SpawnSpec) -> str:
     px, py, pz = spawn.abs_pos
-    qx, qy, qz, qw = spawn.orientation
+    qw, qx, qy, qz = spawn.orientation
     vel_pc = ly_to_pc(spawn.velocity_ly_s)
     return (
         'UserName    "BenchAgent"\n'
@@ -132,7 +347,7 @@ def build_save_user_cfg(spawn: SpawnSpec) -> str:
         '\tRefParent   ""\n'
         f"\tAbsPosition ({fmt_hex(px)}, {fmt_hex(py)}, {fmt_hex(pz)})\n"
         "\tRelPosition (+0, +0, +0)\n"
-        f"\tOrientation ({qx:.15e}, {qy:.15e}, {qz:.15e}, {qw:.15e})\n"
+        f"\tOrientation ({qw:.15e}, {qx:.15e}, {qy:.15e}, {qz:.15e})\n"
         f"\tVelocity    {vel_pc:.15e}\n"
         "\tTimeScale   0\n"
         f"\tTime        {DEFAULT_TIME_HEX}\n"
@@ -141,10 +356,10 @@ def build_save_user_cfg(spawn: SpawnSpec) -> str:
     )
 
 
-def build_teleport_script(spawn: SpawnSpec) -> str:
-    px, py, pz = spawn.abs_pos
-    qx, qy, qz, qw = spawn.orientation
-    vel_pc = ly_to_pc(spawn.velocity_ly_s)
+def build_pose_teleport_script(pose: CameraPose) -> str:
+    px, py, pz = pose.abs_pos
+    qw, qx, qy, qz = pose.orientation
+    vel_pc = ly_to_pc(pose.velocity_ly_s)
     return (
         "GotoLocation\n"
         "{\n"
@@ -152,11 +367,11 @@ def build_teleport_script(spawn: SpawnSpec) -> str:
         '\tParent "Solar System"\n'
         f'\tDate "{DEFAULT_EPOCH}"\n'
         f"\tPos ({fmt_hex(px)} {fmt_hex(py)} {fmt_hex(pz)})\n"
-        f"\tRot ({qx:.15g} {qy:.15g} {qz:.15g} {qw:.15g})\n"
+        f"\tRot ({qw:.15g} {qx:.15g} {qy:.15g} {qz:.15g})\n"
         f"\tVel {vel_pc:.15g}\n"
         "\tBindMode 0\n"
         "}\n"
-        f"FOV {spawn.fov_deg:.4g}\n"
+        f"FOV {pose.fov_deg:.4g}\n"
         "StopMotion\n"
         "StopRotation\n"
         "StopTime\n"
@@ -164,6 +379,10 @@ def build_teleport_script(spawn: SpawnSpec) -> str:
         "HideAllDialogs\n"
         "HideAllToolbars\n"
     )
+
+
+def build_teleport_script(spawn: SpawnSpec) -> str:
+    return build_pose_teleport_script(CameraPose.from_spawn(spawn))
 
 
 @dataclasses.dataclass
@@ -180,6 +399,10 @@ class SaveState:
     @property
     def dist_sol_au(self) -> float:
         return self.dist_sol_ly * AU_PER_LY
+
+    @property
+    def dist_earth_au(self) -> float:
+        return dist_earth_au(self.abs_pos)
 
     @property
     def velocity_ly_s(self) -> float:
@@ -215,17 +438,21 @@ def score_episode(
     final_state: Optional[SaveState],
     steps: int,
     declared_found: bool,
+    early_stop_reason: Optional[str] = None,
+    earth_view_au: float = EARTH_VIEW_AU_DEFAULT,
 ) -> dict:
     if final_state is None:
         return {
             "ok": False,
-            "error": "Missing final save-user.cfg state",
+            "error": "Missing final state",
             "steps": steps,
             "declared_found": declared_found,
+            "early_stop_reason": early_stop_reason,
         }
     start_ly = spawn.dist_sol_ly
     end_ly = final_state.dist_sol_ly
     end_au = final_state.dist_sol_au
+    end_earth_au = final_state.dist_earth_au
     moved_ly = dist_between_ly(spawn.abs_pos, final_state.abs_pos)
     progress_pct = ((start_ly - end_ly) / start_ly * 100.0) if start_ly > 0 else 0.0
 
@@ -247,19 +474,23 @@ def score_episode(
         "ok": True,
         "steps": steps,
         "declared_found": declared_found,
+        "early_stop_reason": early_stop_reason,
+        "earth_view_au_threshold": earth_view_au,
         "start_dist_ly": round(start_ly, 6),
         "final_dist_ly": round(end_ly, 6),
         "final_dist_au": round(end_au, 3),
+        "final_dist_earth_au": round(end_earth_au, 5),
         "displacement_ly": round(moved_ly, 6),
         "closest_segment_ly": round(closest_seg_ly, 6),
         "aim_error_deg": aim_error_deg,
         "progress_pct": round(progress_pct, 2),
         "final_pos_ly": [round(v, 6) for v in p1],
-        "final_orientation_xyzw": [round(v, 8) for v in final_state.orientation],
+        "final_orientation_wxyz": [round(v, 8) for v in final_state.orientation],
         "final_ref_body": final_state.ref_body,
         "tiers": {
             "within_0_5_ly": end_ly <= 0.5,
             "solar_system_0_01_ly": end_ly <= 0.01,
             "inner_solar_system_2_au": end_au <= 2.0,
+            "earth_viewing_distance": end_earth_au <= earth_view_au,
         },
     }

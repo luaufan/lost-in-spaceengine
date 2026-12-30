@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import json
 import os
@@ -15,23 +16,24 @@ import requests
 SYSTEM_PROMPT = """You are playing the "Lost in SpaceEngine" celestial navigation benchmark.
 
 TASK:
-You have been teleported to an unknown point a few light-years from Earth (the Solar System) in SpaceEngine, facing a random direction, with ALL HUD labels, search boxes, orbits, and constellation overlays disabled.
-Your goal is to find your way back to Earth (the Sun / Solar System) purely by recognizing visual landmarks in the 1920x1080 starfield:
+You have been teleported to an unknown point several light-years from Earth (the Solar System) in SpaceEngine, facing a random direction, with ALL HUD labels, search boxes, orbits, and constellation overlays disabled.
+Your goal is to navigate back to **Earth** (within viewing distance of Earth in the inner Solar System) purely by reading the 1920x1080 starfield:
 - Bright nearby stars and constellations (Sirius, Alpha Centauri, Procyon, Orion / Betelgeuse / Rigel, Cassiopeia, Big Dipper, Vega, Altair, Arcturus, Southern Cross, etc.)
 - The Milky Way galactic plane, dust lanes, Magellanic Clouds, and Andromeda
-- Parallax shifts of nearby stars as you fly (the Sun is a G2V yellow-white star; from 3 to 10 ly away it appears around magnitude +0.5 to +2.5 and sits roughly opposite the direction of your displacement from Sol; once you approach within ~0.1 ly, its planetary system becomes visible when you zoom in).
+- Parallax shifts of nearby stars as you fly sideways (the Sun is a G2V yellow-white star; from 3 to 10 ly away it appears around magnitude +0.5 to +2.5 and sits roughly opposite your displacement from Sol; once you close inside ~0.01 ly / 600 AU, the inner planets become visible as you zoom in and approach Sol -> Earth at ~1 AU).
+- The episode ends automatically as a SUCCESS as soon as you fly within viewing distance of Earth (or when you call declare_found, or hit the step limit).
 
 AVAILABLE ACTIONS (reply with ONE valid JSON object only, no markdown fences):
 1. {"action": "look", "yaw_deg": <float -180..180>, "pitch_deg": <float -90..90>, "roll_deg": <float -180..180>, "thought": "<short note>"}
    (yaw > 0 turns right, pitch > 0 pitches up, roll > 0 rolls clockwise)
 2. {"action": "fly", "direction": "forward|back|left|right|up|down", "duration_s": <float 0.1..6.0>, "thought": "<short note>"}
-   (flies at your current speed in ly/s; approx distance = duration_s * current_speed_ly_s)
-3. {"action": "set_speed", "ly_per_sec": <float 0.000001..5.0>, "thought": "<short note>"}
-   (use 0.5-2.0 ly/s for interstellar hops, 0.01-0.1 ly/s when approaching a candidate star, 0.00002 ly/s ~ 1.2 AU/s inside a planetary system)
+   (flies at your current speed in ly/s; exact distance = duration_s * current_speed_ly_s)
+3. {"action": "set_speed", "ly_per_sec": <float 1e-10..10.0>, "thought": "<short note>"}
+   (0.5-2.0 ly/s for interstellar hops; 0.01-0.1 ly/s approaching a candidate star; 1e-5 to 1e-4 ly/s ~ 0.6-6 AU/s inside the Solar System; 1e-8 to 1e-6 ly/s ~ 0.0006-0.06 AU/s for final Earth approach)
 4. {"action": "set_fov", "fov_deg": <float 0.5..110.0>, "thought": "<short note>"}
-   (45 deg default; 80-100 deg for wide constellation recognition; 2-15 deg to inspect a candidate star or planets)
+   (45 deg default; 80-100 deg for wide constellation recognition; 2-15 deg to inspect candidate stars and inner planets)
 5. {"action": "declare_found", "reasoning": "<why you believe you are at Earth / Solar System>"}
-   (ends the episode and scores your final distance to Sol/Earth)
+   (manually ends the episode and scores your final distance to Earth and Sol)
 
 Reply with strictly valid JSON."""
 
@@ -39,6 +41,9 @@ Reply with strictly valid JSON."""
 class BaseAgent:
     def act(self, image_path: pathlib.Path, step: int, meta: dict, history: list[dict]) -> dict:
         raise NotImplementedError
+
+    async def act_async(self, image_path: pathlib.Path, step: int, meta: dict, history: list[dict]) -> dict:
+        return await asyncio.to_thread(self.act, image_path, step, meta, history)
 
 
 class ScriptedSmokeAgent(BaseAgent):

@@ -13,8 +13,10 @@ import time
 from typing import Optional
 
 from .coords import (
+    CameraPose,
     SaveState,
     SpawnSpec,
+    build_pose_teleport_script,
     build_save_user_cfg,
     build_teleport_script,
     ly_to_pc,
@@ -276,26 +278,26 @@ class X11Controller:
             "+": (b"plus", True),
             "\n": (b"Return", False),
         }
-        self.key_hold(b"F12", duration_s=0.05)
-        time.sleep(0.30)
+        self.key_hold(b"F12", duration_s=0.04)
+        time.sleep(0.22)
         self.click(959, 754)
-        time.sleep(0.10)
+        time.sleep(0.08)
         # Prepend two leading spaces: SpaceEngine swallows the first keystroke when focusing the input box.
         command = f'  run "{script_name}"\n'
         for ch in command:
             if ch in char_map:
                 ks, sh = char_map[ch]
-                self.key_hold(ks, duration_s=0.020, shift=sh)
+                self.key_hold(ks, duration_s=0.016, shift=sh)
             elif ch.isupper():
-                self.key_hold(ch.lower().encode("ascii"), duration_s=0.020, shift=True)
+                self.key_hold(ch.lower().encode("ascii"), duration_s=0.016, shift=True)
             else:
-                self.key_hold(ch.encode("ascii"), duration_s=0.020, shift=False)
-            time.sleep(0.015)
-        time.sleep(0.30)
+                self.key_hold(ch.encode("ascii"), duration_s=0.016, shift=False)
+            time.sleep(0.012)
+        time.sleep(0.24)
         self.click(1267, 311)
-        time.sleep(0.15)
+        time.sleep(0.12)
         self.park_cursor()
-        time.sleep(0.20)
+        time.sleep(0.16)
 
     def send_wm_delete_spaceengine(self) -> bool:
         wtree = subprocess.run(
@@ -569,14 +571,19 @@ class SpaceEngineEnv:
             time.sleep(1.0)
             if self._se.poll() is not None:
                 raise RuntimeError(f"SpaceEngine exited during boot with rc={self._se.returncode}")
-            if se_log.exists() and "Loading planetarium (6): Loading complete" in se_log.read_text(errors="ignore"):
-                time.sleep(1.5)
-                keys_dst = self.profile_dir / "config/keys.cfg"
-                if keys_dst.exists():
-                    self._sanitize_keys_cfg(keys_dst)
-                self.x11.park_cursor()
-                time.sleep(0.2)
-                return time.time() - t0
+            if se_log.exists():
+                log_txt = se_log.read_text(errors="ignore")
+                if (
+                    "Loading planetarium (6): Loading complete" in log_txt
+                    or "Loading planetarium (6): Aborting loading screen" in log_txt
+                ):
+                    time.sleep(1.5)
+                    keys_dst = self.profile_dir / "config/keys.cfg"
+                    if keys_dst.exists():
+                        self._sanitize_keys_cfg(keys_dst)
+                    self.x11.park_cursor()
+                    time.sleep(0.2)
+                    return time.time() - t0
         raise TimeoutError(f"SpaceEngine did not finish loading Planetarium within {timeout_s}s")
 
     def _run_se_script(self, script_body: str, filename: str = "bench_cmd.se") -> None:
@@ -585,26 +592,36 @@ class SpaceEngineEnv:
         script_path.write_text(script_body.rstrip() + "\nHideAllDialogs\nHideAllToolbars\n")
         self.x11.run_console_script_via_f12(filename)
 
+    def teleport_pose(self, pose: CameraPose, settle_s: float = 0.25) -> None:
+        """Instantly teleport to an exact 128-bit CameraPose inside an active Planetarium session."""
+        self._run_se_script(build_pose_teleport_script(pose), filename="r.se")
+        self.current_speed_ly_s = pose.velocity_ly_s
+        self.current_fov_deg = pose.fov_deg
+        if settle_s > 0:
+            time.sleep(settle_s)
+
+    def render_pose(self, pose: CameraPose, output_path: pathlib.Path, settle_s: float = 0.25) -> pathlib.Path:
+        """Teleport SpaceEngine to `pose` and capture a 1920x1080 PNG frame."""
+        self.teleport_pose(pose, settle_s=settle_s)
+        return self.capture_frame(output_path)
+
     def teleport(self, spawn: SpawnSpec) -> None:
         """Instantly teleport inside an active Planetarium session via console script."""
-        self._run_se_script(build_teleport_script(spawn), filename="bench_episode.se")
-        self.current_speed_ly_s = spawn.velocity_ly_s
-        self.current_fov_deg = spawn.fov_deg
-        time.sleep(0.6)
+        self.teleport_pose(CameraPose.from_spawn(spawn), settle_s=0.4)
 
     def set_speed(self, ly_per_sec: float) -> float:
-        clamped = max(1e-6, min(10.0, float(ly_per_sec)))
+        clamped = max(1e-10, min(10.0, float(ly_per_sec)))
         pc_s = ly_to_pc(clamped)
-        self._run_se_script(f"Speed {pc_s:.10g}")
+        self._run_se_script(f"Speed {pc_s:.10g}", filename="r.se")
         self.current_speed_ly_s = clamped
         time.sleep(0.15)
         return clamped
 
     def set_fov(self, fov_deg: float) -> float:
         clamped = max(0.5, min(110.0, float(fov_deg)))
-        self._run_se_script(f"FOV {clamped:.4g}")
+        self._run_se_script(f"FOV {clamped:.4g}", filename="r.se")
         self.current_fov_deg = clamped
-        time.sleep(0.25)
+        time.sleep(0.20)
         return clamped
 
     def capture_frame(self, output_path: pathlib.Path) -> pathlib.Path:
