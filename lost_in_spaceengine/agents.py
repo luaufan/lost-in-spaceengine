@@ -111,6 +111,7 @@ class OpenAIVisionAgent(BaseAgent):
         image_detail: str = "high",
         image_format: str = "jpeg",
         jpeg_quality: int = 92,
+        cache_window: int = 15,
         timeout_s: int = 75,
         max_retries: int = 3,
     ) -> None:
@@ -123,8 +124,12 @@ class OpenAIVisionAgent(BaseAgent):
         self.image_detail = image_detail
         self.image_format = image_format
         self.jpeg_quality = jpeg_quality
+        self.cache_window = cache_window
         self.timeout_s = timeout_s
         self.max_retries = max_retries
+        self._messages: list[dict[str, Any]] = [{"role": "system", "content": SYSTEM_PROMPT}]
+        self._turns_in_window: int = 0
+        self._recent_frames: list[tuple[int, str, str]] = []
 
     def _encode_image(self, path: pathlib.Path) -> tuple[str, str]:
         if self.image_format == "jpeg":
@@ -160,40 +165,98 @@ class OpenAIVisionAgent(BaseAgent):
         return obj
 
     def act(self, image_path: pathlib.Path, step: int, meta: dict, history: list[dict]) -> dict:
-        recent = [
-            {
-                "step": r.get("step"),
-                "action": r.get("action"),
-                "status": (r.get("exec_result") or {}).get("status", "error"),
-            }
-            for r in history[-15:]
-            if "action" in r
-        ]
-        hist_text = json.dumps(recent, indent=2) if recent else "[]"
-        user_text = (
-            f"Step {step + 1}/{meta['max_steps']} | "
-            f"Current speed: {meta['speed_ly_s']:.6g} ly/s | "
-            f"Current FOV: {meta['fov_deg']:.1f} deg | "
-            f"Spawn shell hint: {meta['min_ly']}-{meta['max_ly']} ly from Earth.\n"
-            f"Recent actions:\n{hist_text}\n\n"
-            "Inspect the attached 1920x1080 SpaceEngine frame. Think concisely and output your single JSON action."
-        )
         mime, b64 = self._encode_image(image_path)
-        payload: dict[str, Any] = {
-            "model": self.model,
-            "messages": [
+        last_exec = (history[-1].get("exec_result") or {}) if history else None
+        last_err = history[-1].get("error") if history else None
+
+        if self.cache_window <= 0:
+            # Legacy stateless single-turn mode
+            recent = [
+                {
+                    "step": r.get("step"),
+                    "action": r.get("action"),
+                    "status": (r.get("exec_result") or {}).get("status", "error"),
+                }
+                for r in history[-15:]
+                if "action" in r
+            ]
+            hist_text = json.dumps(recent, indent=2) if recent else "[]"
+            user_text = (
+                f"Step {step + 1}/{meta['max_steps']} | "
+                f"Current speed: {meta['speed_ly_s']:.6g} ly/s | "
+                f"Current FOV: {meta['fov_deg']:.1f} deg | "
+                f"Spawn shell hint: {meta['min_ly']}-{meta['max_ly']} ly from Earth.\n"
+                f"Recent actions:\n{hist_text}\n\n"
+                "Inspect the attached 1920x1080 SpaceEngine frame. Think concisely and output your single JSON action."
+            )
+            messages: list[dict[str, Any]] = [
                 {"role": "system", "content": SYSTEM_PROMPT},
                 {
                     "role": "user",
                     "content": [
                         {"type": "text", "text": user_text},
-                        {
-                            "type": "image_url",
-                            "image_url": {"url": f"data:{mime};base64,{b64}", "detail": self.image_detail},
-                        },
+                        {"type": "image_url", "image_url": {"url": f"data:{mime};base64,{b64}", "detail": self.image_detail}},
                     ],
                 },
-            ],
+            ]
+        else:
+            # Real multi-turn conversation with checkpoint windowing for high prefix cache hit rates
+            if self._turns_in_window >= self.cache_window:
+                recent = [
+                    {
+                        "step": r.get("step"),
+                        "action": r.get("action"),
+                        "status": (r.get("exec_result") or {}).get("status", "error"),
+                    }
+                    for r in history[-20:]
+                    if "action" in r
+                ]
+                ckpt_content: list[dict[str, Any]] = [
+                    {
+                        "type": "text",
+                        "text": (
+                            f"[Checkpoint summary at step {step + 1}/{meta['max_steps']}] "
+                            f"Spawn shell: {meta['min_ly']}-{meta['max_ly']} ly from Earth. "
+                            f"Recent actions:\n{json.dumps(recent)}\n"
+                            "Last 2 frames before this step are attached for visual continuity."
+                        ),
+                    }
+                ]
+                for prev_step, prev_mime, prev_b64 in self._recent_frames[-2:]:
+                    ckpt_content.append({"type": "text", "text": f"(Previous frame: step {prev_step + 1})"})
+                    ckpt_content.append(
+                        {"type": "image_url", "image_url": {"url": f"data:{prev_mime};base64,{prev_b64}", "detail": self.image_detail}}
+                    )
+                self._messages = [
+                    {"role": "system", "content": SYSTEM_PROMPT},
+                    {"role": "user", "content": ckpt_content},
+                    {"role": "assistant", "content": '{"thought": "Checkpoint acknowledged; ready for next frame."}'},
+                ]
+                self._turns_in_window = 0
+
+            obs_parts = [
+                f"Step {step + 1}/{meta['max_steps']}",
+                f"FOV: {meta['fov_deg']:.1f} deg",
+                f"Speed: {meta['speed_ly_s']:.6g} ly/s",
+            ]
+            if step == 0:
+                obs_parts.append(f"Spawn shell: {meta['min_ly']}-{meta['max_ly']} ly from Earth")
+            if last_err:
+                obs_parts.append(f"Prev error: {str(last_err)[:120]}")
+            elif last_exec:
+                obs_parts.append(f"Prev result: {json.dumps(last_exec)}")
+            user_msg: dict[str, Any] = {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": " | ".join(obs_parts) + "\nOutput your next JSON action (or compound actions)."},
+                    {"type": "image_url", "image_url": {"url": f"data:{mime};base64,{b64}", "detail": self.image_detail}},
+                ],
+            }
+            messages = self._messages + [user_msg]
+
+        payload: dict[str, Any] = {
+            "model": self.model,
+            "messages": messages,
         }
         if self.temperature is not None:
             payload["temperature"] = self.temperature
@@ -295,4 +358,11 @@ class OpenAIVisionAgent(BaseAgent):
             parsed["_reasoning_source"] = "assistant_thought"
         else:
             parsed["_reasoning_source"] = None
+        if self.cache_window > 0:
+            self._messages.append(messages[-1])
+            self._messages.append({"role": "assistant", "content": raw_text})
+            self._turns_in_window += 1
+            self._recent_frames.append((step, mime, b64))
+            if len(self._recent_frames) > 3:
+                self._recent_frames = self._recent_frames[-3:]
         return parsed

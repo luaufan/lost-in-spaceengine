@@ -87,6 +87,7 @@ def _make_agent(args: argparse.Namespace, ep_seed: int) -> BaseAgent:
             image_detail=args.image_detail,
             image_format=getattr(args, "image_format", "jpeg"),
             jpeg_quality=getattr(args, "jpeg_quality", 92),
+            cache_window=getattr(args, "cache_window", 15),
             timeout_s=getattr(args, "timeout_s", 75),
         )
     raise ValueError(f"Unknown agent: {args.agent}")
@@ -1152,6 +1153,7 @@ def main() -> int:
     pr.add_argument("--image-detail", choices=["high", "low", "auto"], default="high")
     pr.add_argument("--image-format", choices=["jpeg", "png"], default="jpeg", help="API upload image format (default: jpeg q=92 for fast uploads)")
     pr.add_argument("--jpeg-quality", type=int, default=92, help="JPEG quality when --image-format=jpeg (default: 92)")
+    pr.add_argument("--cache-window", type=int, default=15, help="Multi-turn conversation turns before checkpoint compaction (default: 15; 0 = legacy stateless)")
     pr.add_argument("--timeout-s", type=int, default=75, help="Per-attempt HTTP timeout in seconds (default: 75)")
     pr.add_argument("--goal-tier", choices=list(GOAL_TIERS), default="inner_solar_system", help="Automatic early-stop goal zone (default: inner_solar_system <= 2 AU; use earth for <= 0.05 AU)")
     pr.add_argument("--episodes", type=int, default=5)
