@@ -2,31 +2,30 @@
 
 A closed-loop **1920x1080 3D celestial navigation benchmark** for vision-language models running inside [SpaceEngine](https://spaceengine.org/).
 
-Agents spawn at a seeded 3D coordinate several light-years from Earth, facing a random orientation, with **all HUD text, star labels, orbits, constellation overlays, search dialogs, and GoTo hotkeys disabled**. Using only raw screenshots and 6-DOF camera/flight actions, they must navigate back to Earth.
+Agents spawn at a seeded 3D coordinate several light-years from Earth, facing a random orientation, with **all HUD text, star labels, orbits, constellation overlays, search dialogs, and GoTo hotkeys disabled**. Using only raw screenshots and multi-scale 6-DOF flight/camera controls in a real multi-turn conversation, they must navigate back to Earth and frame a clear view of it (`>= 10%` of vertical FOV, Sun `>= 15°` off-axis so glare does not block it).
 
 - **Interactive Replay Viewer (GitHub Pages):** [luaufan.github.io/lost-in-spaceengine](https://luaufan.github.io/lost-in-spaceengine/)
 - **Full Machine-Readable Results:** [`results/leaderboard.json`](results/leaderboard.json) · **Vendor Pricing Table:** [`config/vendor_pricing.json`](config/vendor_pricing.json)
 
 ---
 
-## Leaderboard (`v0.2` — `medium`: 3.0–8.0 ly, seeds `100–104`, 50 steps)
+## Leaderboard (`v0.3.2` — Multi-Turn `earth_photo`, `medium`: 3.0–8.0 ly, seeds `100–104`, 50 steps)
 
-All models ran on the same 5 deterministic spawns (`mean start = 6.357 ly`, `reasoning_effort=high`, `earth_view_au=0.05`, `concurrency=5`). Click any model for its full per-seed breakdown, token/latency stats, and anomaly flags.
+All models ran on the same 5 deterministic spawns (`mean start = 6.357 ly`, `reasoning_effort=high`, `goal_tier=earth_photo`, `cache_window=15`, `concurrency=5`). Click any model for its full per-seed breakdown, token/cache/latency stats, and anomaly flags.
 
-| Model | Earth View (`<= 0.05 AU`) | `< 2 AU` | `< 0.5 ly` | Mean Final Dist | Best Earth Dist | Mean Progress (mean ± SE) | Valid Steps | Official Vendor Cost\* | Wall Clock |
-| --- | :---: | :---: | :---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| [**`gpt-6.2-sol`**](reports/gpt-6.2-sol.md) | **3 / 5** | **5 / 5** | **5 / 5** | **`0.0000 ly`** | **`0.0023 AU`** | **`+100.00% ± 0.00%`** | 99.5% | `$2.58` | `29.3 m` |
-| [**`gpt-6.1-terra`**](reports/gpt-6.1-terra.md) | 0 / 5 | 0 / 5 | 0 / 5 | `6.6010 ly` | `275,890 AU` | `-6.36% ± 15.09%` | 99.6% | `$1.46` | `22.2 m` |
-| [**`grok-4.7`**](reports/grok-4.7.md) | 0 / 5 | 0 / 5 | 0 / 5 | `9.2926 ly` | `446,607 AU` | `-59.44% ± 34.95%` | 100.0% | `$4.95` | `34.8 m` |
-| [**`qwen-4-35b-a3b`**](reports/qwen-4-35b-a3b.md) | 0 / 5 | 0 / 5 | 0 / 5 | `10.4629 ly` | `300,699 AU` | `-107.18% ± 106.36%` | 97.2% | `$0.14` | `20.8 m` |
-| [**`google-gemma-4-31b-instruct`**](reports/google-gemma-4-31b-instruct.md) | 0 / 5 | 0 / 5 | 0 / 5 | `10.9883 ly` | `352,899 AU` | `-74.38% ± 41.72%` | 98.4% | `$0.25` | `38.0 m` |
-| [**`claude-haiku-5.5`**](reports/claude-haiku-5.5.md) | 0 / 5 | 0 / 5 | 0 / 5 | `11.2179 ly` | `274,480 AU` | `-96.22% ± 55.34%` | 91.6% | `$0.14` | `24.5 m` |
-| [**`claude-opus-5.5`**](reports/claude-opus-5.5.md) | 0 / 5 | 0 / 5 | 0 / 5 | `11.2548 ly` | `275,459 AU` | `-71.07% ± 19.34%` | 95.6% | `$9.05` | `100.2 m` |
-| [**`claude-sonnet-5-5`**](reports/claude-sonnet-5-5.md) | 0 / 5 | 0 / 5 | 0 / 5 | `14.1156 ly` | `504,027 AU` | `-152.57% ± 81.15%` | 100.0% | `$3.08` | `21.2 m` |
+| Model | Earth Photo (`>=10%` FOV) | `< 2 AU` | Median Steps | Best Earth Dist | Cache Hit | Valid Steps | Official Vendor Cost\* | Wall Clock |
+| --- | :---: | :---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| [**`gpt-6.2-sol`**](reports/gpt-6.2-sol.md) | **5 / 5** | **5 / 5** | **19** | `0.02631 AU` | `81.6%` | `100.0%` | **`$1.23`** | **`12.2 m`** |
+| [**`gpt-6.2-astra`**](reports/gpt-6.2-astra.md) | **4 / 5** | **4 / 5** | **19** | **`0.00108 AU`** (`161k km`) | **`86.3%`** | `95.8%` | `$4.07` | `22.5 m` |
+| [**`gpt-6.1-terra`**](reports/gpt-6.1-terra.md) | 0 / 5 | **1 / 5** | 49 | `1.34539 AU` | `58.7%` | `100.0%` | `$3.54` | `25.8 m` |
+| [**`claude-opus-5.5`**](reports/claude-opus-5.5.md)\*\* | 0 / 5 | 0 / 5 | 50 | `297,315 AU` | `38.9%` | `70.0%` | `$11.84` | `40.3 m` |
+| [**`claude-sonnet-5-5`**](reports/claude-sonnet-5-5.md) | 0 / 5 | 0 / 5 | 50 | `1,046,783 AU` | `37.4%` | `96.8%` | `$10.95` | `39.7 m` |
 
-*\*Costs normalized to official vendor standard-tier API list prices as of `2026-12-30` from exact recorded token counts (`config/vendor_pricing.json`).*
+*\*Costs normalized to official vendor standard-tier API list prices as of `2026-12-30` from exact recorded token counts including cached reads (`config/vendor_pricing.json`).*
+*\*\*`claude-opus-5.5` experienced `70/250` (`28.0%`) upstream gateway infra-error steps (see [its report](reports/claude-opus-5.5.md)).*
 
-**Key finding:** `gpt-6.2-sol` reached the inner Solar System on **5 / 5** seeds (`0.0023 AU` / `344,000 km` from Earth on `seed 103`, closer than the Moon) by flying lateral parallax baselines to isolate Sol from distant bright giants, while the other 7 models hunted bright stars visually without parallax triangulation and drifted away.
+**Key findings:**
+- **Real multi-turn visual memory + compound turns transformed speed and accuracy:** `gpt-6.2-sol` went **5/5** on the strict `earth_photo` goal in **`12.2 min`** (median `19` steps, `$1.23` official vendor cost, `81.6%` cache hit), `gpt-6.2-astra` hit **4/5** down to **`0.00108 AU` (`161,500 km`, filling `10%` of the unzoomed 45° FOV)** with `86.3%` cache hit, and `gpt-6.1-terra` reached the inner Solar System (`1.35 AU` on `seed 103`).
 
 ---
 
@@ -35,8 +34,8 @@ All models ran on the same 5 deterministic spawns (`mean start = 6.357 ly`, `rea
 Because SpaceEngine `0.991` is a real-time 3D GPU simulator rather than a container/CLI task suite, this repo uses a thin custom async runner with standard eval boundaries:
 
 - **Single-GPU async multiplexing (`--concurrency 5`):** Boots one SpaceEngine process (~2.8 GB VRAM) and interleaves `N` concurrent `asyncio` episodes behind exact 128-bit `GotoLocation` render slots (~1 s each).
-- **Multi-scale `v0.3` flight & compound turns:** Supports direct distance flight (`au`, `ly`, `kly`, `mly`) without speed-throttling loops, compound turns (up to 4 sub-actions per LLM call), selectable goal zones (`--goal-tier inner_solar_system|earth|solar_system`), 75 s per-attempt HTTP timeouts, visually-lossless JPEG API uploads (`--image-format jpeg --jpeg-quality 92`), and multi-scale presets: `easy` (`0.5–2 ly`), `medium` (`3–8 ly`), `hard` (`15–30 ly`), `local_bubble` (`70–110 ly`), `galactic` (`15–35 kly`), and `intergalactic` (`500–700 Mly`).
-- **Anti-cheat lockdown & deterministic scoring:** Isolated `-paths=` profile, allowlist-only `keys.cfg` (zero search/GoTo/labels/orbits), frozen epoch (`2026-03-04 13:55:12.75 UTC`), and exact 128-bit ground-truth distance to Sol (`0, 0, 0`) and Earth (`0.99257 AU`).
+- **Real multi-turn history & checkpoint caching (`--cache-window 15`):** Preserves the actual conversation thread and prior frames so models can visually compare parallax across turns with `80%+` prefix cache hits, compacting cleanly at window boundaries to stay under long-context price cliffs.
+- **Multi-scale `v0.3` flight, compound turns & `earth_photo` goal:** Direct distance flight (`au`, `ly`, `kly`, `mly`), compound turns (up to 4 sub-actions per LLM call), exact 3D `earth_photo` win check (in frame, `>= 10%` vertical FOV, Sun `>= 15°` off-axis), 75 s per-attempt HTTP timeouts, visually-lossless JPEG API uploads (`q=92`), and presets from `easy` (`0.5–2 ly`) to `local_bubble` (`70–110 ly`), `galactic` (`15–35 kly`), and `intergalactic` (`500–700 Mly`).
 - **Observability, resume & offline re-scoring:** Emits `manifest.json`, flushed `events.jsonl`, atomic `live_status.json`, per-episode `actions.jsonl` + `replay.html`, and `report.md` with anomaly flags. Supports `SIGINT`/`SIGTERM` graceful interrupts, `--resume`, `--max-cost-usd`, `--stuck-threshold`, live-watch web UI (`--watch-port` / `se_bench.py watch`), and zero-API-cost `se_bench.py rescore`.
 
 ---
@@ -57,12 +56,12 @@ python3 se_bench.py run --agent random --dry-run
 # 2. Deterministic 5-step smoke test ($0)
 python3 se_bench.py smoke --seed 42
 
-# 3. Run a 5x50 async benchmark with live-watch dashboard
+# 3. Run a 5x50 multi-turn async benchmark with live-watch dashboard
 export OPENAI_API_KEY="your-key"
 python3 se_bench.py run \
   --agent openai --model gpt-6.2-sol \
   --episodes 5 --concurrency 5 --max-steps 50 \
-  --earth-view-au 0.05 --watch-port 8766
+  --goal-tier earth_photo --cache-window 15 --watch-port 8766
 
 # 4. Watch, resume, replay, or re-score offline
 python3 se_bench.py watch runs/<run_id> --port 8766

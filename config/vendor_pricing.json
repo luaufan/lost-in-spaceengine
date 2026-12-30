@@ -11,6 +11,13 @@
       "output": 40.0,
       "source": "OpenAI API standard pricing (<=272k context)"
     },
+    "gpt-6.2-astra": {
+      "vendor": "OpenAI",
+      "input_uncached": 8.0,
+      "input_cached_read": 0.4,
+      "output": 40.0,
+      "source": "OpenAI API standard pricing (<=272k context)"
+    },
     "gpt-6.2-sol": {
       "vendor": "OpenAI",
       "input_uncached": 2.0,

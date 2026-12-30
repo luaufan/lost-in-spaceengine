@@ -1,28 +1,28 @@
-# claude-opus-5.5 — Lost in SpaceEngine (`v0.2`)
+# claude-opus-5.5 — Lost in SpaceEngine (`v0.3.2` Multi-Turn `earth_photo`)
 
 - **Vendor:** Anthropic
-- **Config:** `medium` (`3.0–8.0 ly`), seeds `100–104`, `max_steps=50`, `earth_view_au=0.05`, `reasoning_effort=high`, `concurrency=5`
-- **Wall Clock:** `100.2 min` (step latency p50 `22.1s`, p95 `387.5s`)
-- **Official Vendor Cost (`2026-12-30`):** **`$9.0527`** (Anthropic API standard pricing; raw gateway spend: `$0.1494`)
-- **Tokens:** `in_uncached=1,030,890`, `cached_read=51373`, `out_visible=245,429`, `out_reasoning=0`, `total=1,327,692`
-- **Valid Steps:** `237/248` (`95.6%`) | `infra_error_steps=6` | `model_error_steps=5`
+- **Config:** `medium` (`3.0–8.0 ly`), seeds `100–104`, `max_steps=50`, `goal_tier=earth_photo` (Earth in frame `>= 10%` vertical FOV, Sun `>= 15°` off-axis), `cache_window=15`, `reasoning_effort=high`, `concurrency=5`
+- **Wall Clock:** `40.3 min` (median `50` steps/seed; step latency p50 `24.3s`, p95 `101.1s`)
+- **Official Vendor Cost (`2026-12-30`):** **`$11.84`** (Anthropic API standard pricing; raw gateway spend: `$0.2683`)
+- **Tokens & Cache:** `cache_hit=38.9%` (`in_uncached=1,810,721`, `cached_read=1151108`, `out_visible=207,068`, `out_reasoning=0`, `total=3,168,897`)
+- **Valid Steps:** `175/250` (`70.0%`) | `infra_error_steps=70` | `model_error_steps=5`
 
 ## Aggregate Score
 
-| Mean Final Dist | Best Earth Dist | Mean Progress (mean ± SE) | Mean Aim Error | `< 0.5 ly` | `< 0.01 ly` | `< 2 AU` | Earth View (`<= 0.05 AU`) |
-| ---: | ---: | ---: | ---: | :---: | :---: | :---: | :---: |
-| `11.2548 ly` | `275458.9519 AU` | `-71.07% ± 19.34%` | `122.24°` | 0/5 | 0/5 | 0/5 | 0/5 |
+| Earth Photo (`>=10%` FOV) | `< 2 AU` | `< 0.5 ly` | Mean Final Dist | Best Earth Dist | Mean Progress (mean ± SE) | Median Steps |
+| :---: | :---: | :---: | ---: | ---: | ---: | ---: |
+| **0/5** | 0/5 | 0/5 | `19.1985 ly` | `297314.78649 AU` | `-202.32% ± 75.42%` | `50` |
 
 ## Per-Seed Breakdown
 
 | Seed | Start Dist | Final Sol Dist | Final Earth Dist | Steps | Progress | Aim Error | Early Stop |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: |
-| `100` | `6.854 ly` | `15.252075 ly` | `964557.1950 AU` | `50` | `-122.53%` | `124.37°` | `—` |
-| `101` | `7.826 ly` | `14.439739 ly` | `913184.5266 AU` | `50` | `-84.50%` | `143.91°` | `—` |
-| `102` | `3.848 ly` | `4.355700 ly` | `275458.9519 AU` | `50` | `-13.18%` | `85.81°` | `—` |
-| `103` | `6.594 ly` | `9.384799 ly` | `593505.7798 AU` | `49` | `-42.32%` | `148.73°` | `—` |
-| `104` | `6.660 ly` | `12.841871 ly` | `812134.1006 AU` | `49` | `-92.83%` | `108.37°` | `—` |
+| `100` | `6.854 ly` | `25.002754 ly` | `1581200.45800 AU` | `50` | `-264.80%` | `78.37°` | `—` |
+| `101` | `7.826 ly` | `4.701298 ly` | `297314.78649 AU` | `50` | `+39.93%` | `10.24°` | `—` |
+| `102` | `3.848 ly` | `7.896737 ly` | `499398.01854 AU` | `50` | `-105.19%` | `139.91°` | `—` |
+| `103` | `6.594 ly` | `31.782174 ly` | `2009938.29892 AU` | `50` | `-381.97%` | `36.78°` | `—` |
+| `104` | `6.660 ly` | `26.609489 ly` | `1682813.40148 AU` | `50` | `-299.57%` | `158.04°` | `—` |
 
 ## Anomaly Flags
 
-- Transient upstream infra errors on 6/248 steps
+- Upstream infra errors on 70/250 steps (28.0%)
