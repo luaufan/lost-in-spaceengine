@@ -1,0 +1,22 @@
+# Secrets & local environment
+.env
+.env.*
+*.key
+*.pem
+
+# Local SpaceEngine runtime profile, shader caches, and raw run dumps
+.runtime_profile/
+runtime_profile/
+smoke_profile/
+.deps/
+runs/
+local_smoke_out/
+models.txt
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+dist/
+build/

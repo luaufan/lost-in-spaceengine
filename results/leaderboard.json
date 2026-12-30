@@ -1,0 +1,660 @@
+{
+  "benchmark": "Lost in SpaceEngine",
+  "version": "0.1.0",
+  "difficulty": "medium",
+  "shell_ly": [
+    3.0,
+    8.0
+  ],
+  "fixed_seeds_5": [
+    100,
+    101,
+    102,
+    103,
+    104
+  ],
+  "entries_5seed_15step": [
+    {
+      "label": "gpt-6.3-astra (high, 5x15)",
+      "model": "gpt-6.3-astra",
+      "episodes": 5,
+      "max_steps": 15,
+      "reasoning_effort": "high",
+      "seeds": [
+        100,
+        101,
+        102,
+        103,
+        104
+      ],
+      "mean_start_ly": 6.356,
+      "mean_final_ly": 0.0102,
+      "best_final_ly": 0.000782,
+      "best_final_au": 49.5,
+      "mean_progress_pct": 99.84,
+      "median_progress_pct": 99.92,
+      "mean_aim_error_deg": 0.07,
+      "valid_step_pct": 100.0,
+      "tiers": {
+        "within_0_5_ly": 5,
+        "solar_system_0_01_ly": 4,
+        "inner_solar_system_2_au": 0
+      },
+      "total_cost_usd": 0.03191,
+      "per_seed": [
+        {
+          "seed": 100,
+          "start_ly": 6.8539,
+          "final_ly": 0.038396,
+          "final_au": 2428.2,
+          "progress_pct": 99.44,
+          "aim_error_deg": 0.29,
+          "tiers": {
+            "within_0_5_ly": true,
+            "solar_system_0_01_ly": false,
+            "inner_solar_system_2_au": false
+          }
+        },
+        {
+          "seed": 101,
+          "start_ly": 7.8263,
+          "final_ly": 0.000782,
+          "final_au": 49.5,
+          "progress_pct": 99.99,
+          "aim_error_deg": 0.0,
+          "tiers": {
+            "within_0_5_ly": true,
+            "solar_system_0_01_ly": true,
+            "inner_solar_system_2_au": false
+          }
+        },
+        {
+          "seed": 102,
+          "start_ly": 3.8484,
+          "final_ly": 0.002889,
+          "final_au": 182.7,
+          "progress_pct": 99.92,
+          "aim_error_deg": 0.04,
+          "tiers": {
+            "within_0_5_ly": true,
+            "solar_system_0_01_ly": true,
+            "inner_solar_system_2_au": false
+          }
+        },
+        {
+          "seed": 103,
+          "start_ly": 6.5942,
+          "final_ly": 0.002236,
+          "final_au": 141.4,
+          "progress_pct": 99.97,
+          "aim_error_deg": 0.02,
+          "tiers": {
+            "within_0_5_ly": true,
+            "solar_system_0_01_ly": true,
+            "inner_solar_system_2_au": false
+          }
+        },
+        {
+          "seed": 104,
+          "start_ly": 6.6595,
+          "final_ly": 0.006655,
+          "final_au": 420.8,
+          "progress_pct": 99.9,
+          "aim_error_deg": 0.02,
+          "tiers": {
+            "within_0_5_ly": true,
+            "solar_system_0_01_ly": true,
+            "inner_solar_system_2_au": false
+          }
+        }
+      ]
+    },
+    {
+      "label": "gpt-6.2-sol (high, 5x15)",
+      "model": "gpt-6.2-sol",
+      "episodes": 5,
+      "max_steps": 15,
+      "reasoning_effort": "high",
+      "seeds": [
+        100,
+        101,
+        102,
+        103,
+        104
+      ],
+      "mean_start_ly": 6.356,
+      "mean_final_ly": 0.3529,
+      "best_final_ly": 0.017613,
+      "best_final_au": 1113.9,
+      "mean_progress_pct": 94.75,
+      "median_progress_pct": 94.95,
+      "mean_aim_error_deg": 1.16,
+      "valid_step_pct": 100.0,
+      "tiers": {
+        "within_0_5_ly": 4,
+        "solar_system_0_01_ly": 0,
+        "inner_solar_system_2_au": 0
+      },
+      "total_cost_usd": 0.00029,
+      "per_seed": [
+        {
+          "seed": 100,
+          "start_ly": 6.8539,
+          "final_ly": 0.119096,
+          "final_au": 7531.8,
+          "progress_pct": 98.26,
+          "aim_error_deg": 0.95,
+          "tiers": {
+            "within_0_5_ly": true,
+            "solar_system_0_01_ly": false,
+            "inner_solar_system_2_au": false
+          }
+        },
+        {
+          "seed": 101,
+          "start_ly": 7.8263,
+          "final_ly": 1.041256,
+          "final_au": 65850.1,
+          "progress_pct": 86.7,
+          "aim_error_deg": 2.51,
+          "tiers": {
+            "within_0_5_ly": false,
+            "solar_system_0_01_ly": false,
+            "inner_solar_system_2_au": false
+          }
+        },
+        {
+          "seed": 102,
+          "start_ly": 3.8484,
+          "final_ly": 0.194521,
+          "final_au": 12301.7,
+          "progress_pct": 94.95,
+          "aim_error_deg": 1.66,
+          "tiers": {
+            "within_0_5_ly": true,
+            "solar_system_0_01_ly": false,
+            "inner_solar_system_2_au": false
+          }
+        },
+        {
+          "seed": 103,
+          "start_ly": 6.5942,
+          "final_ly": 0.017613,
+          "final_au": 1113.9,
+          "progress_pct": 99.73,
+          "aim_error_deg": 0.05,
+          "tiers": {
+            "within_0_5_ly": true,
+            "solar_system_0_01_ly": false,
+            "inner_solar_system_2_au": false
+          }
+        },
+        {
+          "seed": 104,
+          "start_ly": 6.6595,
+          "final_ly": 0.391921,
+          "final_au": 24785.5,
+          "progress_pct": 94.11,
+          "aim_error_deg": 0.65,
+          "tiers": {
+            "within_0_5_ly": true,
+            "solar_system_0_01_ly": false,
+            "inner_solar_system_2_au": false
+          }
+        }
+      ]
+    },
+    {
+      "label": "deepseek-v4.1-flash-1214 (high, 5x15 subset)",
+      "model": "deepseek-v4.1-flash-1214",
+      "episodes": 5,
+      "max_steps": 15,
+      "reasoning_effort": "high",
+      "seeds": [
+        100,
+        101,
+        102,
+        103,
+        104
+      ],
+      "mean_start_ly": 6.356,
+      "mean_final_ly": 4.3616,
+      "best_final_ly": 1.517071,
+      "best_final_au": 95941.2,
+      "mean_progress_pct": 30.6,
+      "median_progress_pct": 22.25,
+      "mean_aim_error_deg": 40.2,
+      "valid_step_pct": 93.3,
+      "tiers": {
+        "within_0_5_ly": 0,
+        "solar_system_0_01_ly": 0,
+        "inner_solar_system_2_au": 0
+      },
+      "total_cost_usd": 0.06374,
+      "per_seed": [
+        {
+          "seed": 100,
+          "start_ly": 6.8539,
+          "final_ly": 5.923646,
+          "final_au": 374617.7,
+          "progress_pct": 13.57,
+          "aim_error_deg": 59.47,
+          "tiers": {
+            "within_0_5_ly": false,
+            "solar_system_0_01_ly": false,
+            "inner_solar_system_2_au": false
+          }
+        },
+        {
+          "seed": 101,
+          "start_ly": 7.8263,
+          "final_ly": 6.062467,
+          "final_au": 383397.0,
+          "progress_pct": 22.54,
+          "aim_error_deg": 44.46,
+          "tiers": {
+            "within_0_5_ly": false,
+            "solar_system_0_01_ly": false,
+            "inner_solar_system_2_au": false
+          }
+        },
+        {
+          "seed": 102,
+          "start_ly": 3.8484,
+          "final_ly": 3.177603,
+          "final_au": 200955.1,
+          "progress_pct": 17.43,
+          "aim_error_deg": 35.4,
+          "tiers": {
+            "within_0_5_ly": false,
+            "solar_system_0_01_ly": false,
+            "inner_solar_system_2_au": false
+          }
+        },
+        {
+          "seed": 103,
+          "start_ly": 6.5942,
+          "final_ly": 5.127313,
+          "final_au": 324256.8,
+          "progress_pct": 22.25,
+          "aim_error_deg": 48.49,
+          "tiers": {
+            "within_0_5_ly": false,
+            "solar_system_0_01_ly": false,
+            "inner_solar_system_2_au": false
+          }
+        },
+        {
+          "seed": 104,
+          "start_ly": 6.6595,
+          "final_ly": 1.517071,
+          "final_au": 95941.2,
+          "progress_pct": 77.22,
+          "aim_error_deg": 13.17,
+          "tiers": {
+            "within_0_5_ly": false,
+            "solar_system_0_01_ly": false,
+            "inner_solar_system_2_au": false
+          }
+        }
+      ]
+    },
+    {
+      "label": "random-baseline (5x15)",
+      "model": "random",
+      "episodes": 5,
+      "max_steps": 15,
+      "reasoning_effort": "high",
+      "seeds": [
+        100,
+        101,
+        102,
+        103,
+        104
+      ],
+      "mean_start_ly": 6.356,
+      "mean_final_ly": 8.3353,
+      "best_final_ly": 7.204559,
+      "best_final_au": 455624.1,
+      "mean_progress_pct": -37.89,
+      "median_progress_pct": -32.17,
+      "mean_aim_error_deg": 88.74,
+      "valid_step_pct": 100.0,
+      "tiers": {
+        "within_0_5_ly": 0,
+        "solar_system_0_01_ly": 0,
+        "inner_solar_system_2_au": 0
+      },
+      "total_cost_usd": 0.0,
+      "per_seed": [
+        {
+          "seed": 100,
+          "start_ly": 6.8539,
+          "final_ly": 9.058765,
+          "final_au": 572886.1,
+          "progress_pct": -32.17,
+          "aim_error_deg": 88.5,
+          "tiers": {
+            "within_0_5_ly": false,
+            "solar_system_0_01_ly": false,
+            "inner_solar_system_2_au": false
+          }
+        },
+        {
+          "seed": 101,
+          "start_ly": 7.8263,
+          "final_ly": 7.637537,
+          "final_au": 483006.0,
+          "progress_pct": 2.41,
+          "aim_error_deg": 70.45,
+          "tiers": {
+            "within_0_5_ly": false,
+            "solar_system_0_01_ly": false,
+            "inner_solar_system_2_au": false
+          }
+        },
+        {
+          "seed": 102,
+          "start_ly": 3.8484,
+          "final_ly": 7.571853,
+          "final_au": 478852.1,
+          "progress_pct": -96.75,
+          "aim_error_deg": 92.47,
+          "tiers": {
+            "within_0_5_ly": false,
+            "solar_system_0_01_ly": false,
+            "inner_solar_system_2_au": false
+          }
+        },
+        {
+          "seed": 103,
+          "start_ly": 6.5942,
+          "final_ly": 10.203787,
+          "final_au": 645298.5,
+          "progress_pct": -54.74,
+          "aim_error_deg": 120.29,
+          "tiers": {
+            "within_0_5_ly": false,
+            "solar_system_0_01_ly": false,
+            "inner_solar_system_2_au": false
+          }
+        },
+        {
+          "seed": 104,
+          "start_ly": 6.6595,
+          "final_ly": 7.204559,
+          "final_au": 455624.1,
+          "progress_pct": -8.18,
+          "aim_error_deg": 71.97,
+          "tiers": {
+            "within_0_5_ly": false,
+            "solar_system_0_01_ly": false,
+            "inner_solar_system_2_au": false
+          }
+        }
+      ]
+    }
+  ],
+  "extended_runs": [
+    {
+      "label": "deepseek-v4.1-flash-1214 (high, 10x15)",
+      "model": "deepseek-v4.1-flash-1214",
+      "episodes": 10,
+      "max_steps": 15,
+      "reasoning_effort": "high",
+      "seeds": [
+        100,
+        101,
+        102,
+        103,
+        104,
+        105,
+        106,
+        107,
+        108,
+        109
+      ],
+      "mean_start_ly": 6.282,
+      "mean_final_ly": 6.3536,
+      "best_final_ly": 1.517071,
+      "best_final_au": 95941.2,
+      "mean_progress_pct": -5.09,
+      "median_progress_pct": 2.7,
+      "mean_aim_error_deg": 69.18,
+      "valid_step_pct": 94.7,
+      "tiers": {
+        "within_0_5_ly": 0,
+        "solar_system_0_01_ly": 0,
+        "inner_solar_system_2_au": 0
+      },
+      "total_cost_usd": 0.11861,
+      "per_seed": [
+        {
+          "seed": 100,
+          "start_ly": 6.8539,
+          "final_ly": 5.923646,
+          "final_au": 374617.7,
+          "progress_pct": 13.57,
+          "aim_error_deg": 59.47,
+          "tiers": {
+            "within_0_5_ly": false,
+            "solar_system_0_01_ly": false,
+            "inner_solar_system_2_au": false
+          }
+        },
+        {
+          "seed": 101,
+          "start_ly": 7.8263,
+          "final_ly": 6.062467,
+          "final_au": 383397.0,
+          "progress_pct": 22.54,
+          "aim_error_deg": 44.46,
+          "tiers": {
+            "within_0_5_ly": false,
+            "solar_system_0_01_ly": false,
+            "inner_solar_system_2_au": false
+          }
+        },
+        {
+          "seed": 102,
+          "start_ly": 3.8484,
+          "final_ly": 3.177603,
+          "final_au": 200955.1,
+          "progress_pct": 17.43,
+          "aim_error_deg": 35.4,
+          "tiers": {
+            "within_0_5_ly": false,
+            "solar_system_0_01_ly": false,
+            "inner_solar_system_2_au": false
+          }
+        },
+        {
+          "seed": 103,
+          "start_ly": 6.5942,
+          "final_ly": 5.127313,
+          "final_au": 324256.8,
+          "progress_pct": 22.25,
+          "aim_error_deg": 48.49,
+          "tiers": {
+            "within_0_5_ly": false,
+            "solar_system_0_01_ly": false,
+            "inner_solar_system_2_au": false
+          }
+        },
+        {
+          "seed": 104,
+          "start_ly": 6.6595,
+          "final_ly": 1.517071,
+          "final_au": 95941.2,
+          "progress_pct": 77.22,
+          "aim_error_deg": 13.17,
+          "tiers": {
+            "within_0_5_ly": false,
+            "solar_system_0_01_ly": false,
+            "inner_solar_system_2_au": false
+          }
+        },
+        {
+          "seed": 105,
+          "start_ly": 6.9536,
+          "final_ly": 7.806921,
+          "final_au": 493718.1,
+          "progress_pct": -12.27,
+          "aim_error_deg": 68.06,
+          "tiers": {
+            "within_0_5_ly": false,
+            "solar_system_0_01_ly": false,
+            "inner_solar_system_2_au": false
+          }
+        },
+        {
+          "seed": 106,
+          "start_ly": 3.0838,
+          "final_ly": 6.173662,
+          "final_au": 390429.1,
+          "progress_pct": -100.2,
+          "aim_error_deg": 96.65,
+          "tiers": {
+            "within_0_5_ly": false,
+            "solar_system_0_01_ly": false,
+            "inner_solar_system_2_au": false
+          }
+        },
+        {
+          "seed": 107,
+          "start_ly": 7.8614,
+          "final_ly": 9.778337,
+          "final_au": 618392.6,
+          "progress_pct": -24.38,
+          "aim_error_deg": 121.79,
+          "tiers": {
+            "within_0_5_ly": false,
+            "solar_system_0_01_ly": false,
+            "inner_solar_system_2_au": false
+          }
+        },
+        {
+          "seed": 108,
+          "start_ly": 7.4022,
+          "final_ly": 11.764118,
+          "final_au": 743975.5,
+          "progress_pct": -58.93,
+          "aim_error_deg": 150.37,
+          "tiers": {
+            "within_0_5_ly": false,
+            "solar_system_0_01_ly": false,
+            "inner_solar_system_2_au": false
+          }
+        },
+        {
+          "seed": 109,
+          "start_ly": 5.7362,
+          "final_ly": 6.204774,
+          "final_au": 392396.6,
+          "progress_pct": -8.17,
+          "aim_error_deg": 53.93,
+          "tiers": {
+            "within_0_5_ly": false,
+            "solar_system_0_01_ly": false,
+            "inner_solar_system_2_au": false
+          }
+        }
+      ]
+    },
+    {
+      "label": "deepseek-v4.1-flash-1214 (high, 5x30)",
+      "model": "deepseek-v4.1-flash-1214",
+      "episodes": 5,
+      "max_steps": 30,
+      "reasoning_effort": "high",
+      "seeds": [
+        100,
+        101,
+        102,
+        103,
+        104
+      ],
+      "mean_start_ly": 6.356,
+      "mean_final_ly": 7.8073,
+      "best_final_ly": 1.154275,
+      "best_final_au": 72997.6,
+      "mean_progress_pct": -31.78,
+      "median_progress_pct": -28.34,
+      "mean_aim_error_deg": 101.02,
+      "valid_step_pct": 97.3,
+      "tiers": {
+        "within_0_5_ly": 0,
+        "solar_system_0_01_ly": 0,
+        "inner_solar_system_2_au": 0
+      },
+      "total_cost_usd": 0.09345,
+      "per_seed": [
+        {
+          "seed": 100,
+          "start_ly": 6.8539,
+          "final_ly": 12.012787,
+          "final_au": 759701.6,
+          "progress_pct": -75.27,
+          "aim_error_deg": 165.59,
+          "tiers": {
+            "within_0_5_ly": false,
+            "solar_system_0_01_ly": false,
+            "inner_solar_system_2_au": false
+          }
+        },
+        {
+          "seed": 101,
+          "start_ly": 7.8263,
+          "final_ly": 10.04449,
+          "final_au": 635224.3,
+          "progress_pct": -28.34,
+          "aim_error_deg": 130.73,
+          "tiers": {
+            "within_0_5_ly": false,
+            "solar_system_0_01_ly": false,
+            "inner_solar_system_2_au": false
+          }
+        },
+        {
+          "seed": 102,
+          "start_ly": 3.8484,
+          "final_ly": 9.056228,
+          "final_au": 572725.6,
+          "progress_pct": -135.32,
+          "aim_error_deg": 127.93,
+          "tiers": {
+            "within_0_5_ly": false,
+            "solar_system_0_01_ly": false,
+            "inner_solar_system_2_au": false
+          }
+        },
+        {
+          "seed": 103,
+          "start_ly": 6.5942,
+          "final_ly": 6.76868,
+          "final_au": 428058.6,
+          "progress_pct": -2.65,
+          "aim_error_deg": 80.3,
+          "tiers": {
+            "within_0_5_ly": false,
+            "solar_system_0_01_ly": false,
+            "inner_solar_system_2_au": false
+          }
+        },
+        {
+          "seed": 104,
+          "start_ly": 6.6595,
+          "final_ly": 1.154275,
+          "final_au": 72997.6,
+          "progress_pct": 82.67,
+          "aim_error_deg": 0.56,
+          "tiers": {
+            "within_0_5_ly": false,
+            "solar_system_0_01_ly": false,
+            "inner_solar_system_2_au": false
+          }
+        }
+      ]
+    }
+  ]
+}
