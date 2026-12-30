@@ -43,7 +43,13 @@ UNIT_TO_LY: dict[str, float] = {
     "mly": 1_000_000.0,
 }
 
-GOAL_TIERS = ("earth", "inner_solar_system", "solar_system", "none")
+EARTH_RADIUS_KM: float = 6371.0
+KM_PER_AU: float = 149_597_870.7
+EARTH_RADIUS_AU: float = EARTH_RADIUS_KM / KM_PER_AU
+EARTH_MIN_FOV_FRACTION_DEFAULT: float = 0.10
+EARTH_MIN_SUN_SEP_DEG_DEFAULT: float = 15.0
+
+GOAL_TIERS = ("earth_photo", "earth", "inner_solar_system", "solar_system", "none")
 
 
 @dataclasses.dataclass(frozen=True)
@@ -159,6 +165,77 @@ def quat_normalize(q: tuple[float, float, float, float]) -> tuple[float, float, 
     if n < 1e-15:
         return (1.0, 0.0, 0.0, 0.0)
     return (w / n, x / n, y / n, z / n)
+
+
+def quat_conj(q: tuple[float, float, float, float]) -> tuple[float, float, float, float]:
+    return (q[0], -q[1], -q[2], -q[3])
+
+
+def check_earth_photo_goal(
+    pose: CameraPose,
+    min_fov_fraction: float = EARTH_MIN_FOV_FRACTION_DEFAULT,
+    min_sun_sep_deg: float = EARTH_MIN_SUN_SEP_DEG_DEFAULT,
+) -> dict:
+    """Exact 3D geometric check: Earth is in the 16:9 frame, fills >= min_fov_fraction of vertical FOV,
+    and is >= min_sun_sep_deg away from the Sun so solar glare/rays do not block it.
+    """
+    scale_au = AU_PER_PC / float(PC_UNIT)
+    # Vector camera -> Earth (in AU)
+    ex = (EARTH_ABS_POS[0] - pose.abs_pos[0]) * scale_au
+    ey = (EARTH_ABS_POS[1] - pose.abs_pos[1]) * scale_au
+    ez = (EARTH_ABS_POS[2] - pose.abs_pos[2]) * scale_au
+    d_earth_au = math.sqrt(ex * ex + ey * ey + ez * ez)
+    d_earth_km = d_earth_au * KM_PER_AU
+
+    # Vector camera -> Sol (in AU)
+    sx = -pose.abs_pos[0] * scale_au
+    sy = -pose.abs_pos[1] * scale_au
+    sz = -pose.abs_pos[2] * scale_au
+    d_sun_au = math.sqrt(sx * sx + sy * sy + sz * sz)
+
+    if d_earth_au <= EARTH_RADIUS_AU:
+        angular_deg = 180.0
+    else:
+        angular_deg = math.degrees(2.0 * math.asin(min(1.0, EARTH_RADIUS_AU / d_earth_au)))
+
+    vfov = max(0.5, float(pose.fov_deg))
+    hfov = math.degrees(2.0 * math.atan(math.tan(math.radians(vfov * 0.5)) * (16.0 / 9.0)))
+    fov_fraction = angular_deg / vfov
+
+    # Transform camera -> Earth unit vector into camera-local frame (forward = -Z, right = +X, up = +Y)
+    in_frame = False
+    off_center_deg = 180.0
+    if d_earth_au > 1e-12:
+        ue = (ex / d_earth_au, ey / d_earth_au, ez / d_earth_au)
+        lx, ly, lz = quat_rotate(quat_conj(pose.orientation), ue)
+        if lz < 0.0:
+            ang_x = abs(math.degrees(math.atan2(lx, -lz)))
+            ang_y = abs(math.degrees(math.atan2(ly, -lz)))
+            off_center_deg = math.degrees(math.acos(max(-1.0, min(1.0, -lz))))
+            # Keep Earth's center comfortably inside the frame (at least half its disk inside viewport)
+            in_frame = (ang_y <= vfov * 0.48) and (ang_x <= hfov * 0.48)
+
+    # Angular separation between camera->Earth and camera->Sol (rejects Sun behind/beside Earth glaring it out)
+    sun_sep_deg = 180.0
+    if d_earth_au > 1e-12 and d_sun_au > 1e-12:
+        cos_sep = (ex * sx + ey * sy + ez * sz) / (d_earth_au * d_sun_au)
+        sun_sep_deg = math.degrees(math.acos(max(-1.0, min(1.0, cos_sep))))
+
+    sun_clear = sun_sep_deg >= min_sun_sep_deg
+    size_ok = (d_earth_au > EARTH_RADIUS_AU) and (fov_fraction >= min_fov_fraction)
+    reached = bool(in_frame and size_ok and sun_clear)
+    return {
+        "reached": reached,
+        "in_frame": in_frame,
+        "size_ok": size_ok,
+        "sun_clear": sun_clear,
+        "earth_angular_deg": round(angular_deg, 4),
+        "fov_fraction": round(fov_fraction, 4),
+        "sun_sep_deg": round(sun_sep_deg, 2),
+        "off_center_deg": round(off_center_deg, 2),
+        "dist_earth_au": round(d_earth_au, 6),
+        "dist_earth_km": round(d_earth_km, 1),
+    }
 
 
 def quat_mul(
@@ -535,6 +612,14 @@ def score_episode(
         aim_error_deg = None
         closest_seg_ly = start_ly
 
+    final_pose = CameraPose(
+        abs_pos=final_state.abs_pos,
+        orientation=quat_normalize(final_state.orientation),
+        velocity_ly_s=final_state.velocity_ly_s,
+        fov_deg=spawn.fov_deg,
+    )
+    ep_photo = check_earth_photo_goal(final_pose)
+
     return {
         "ok": True,
         "steps": steps,
@@ -552,10 +637,12 @@ def score_episode(
         "final_pos_ly": [round(v, 6) for v in p1],
         "final_orientation_wxyz": [round(v, 8) for v in final_state.orientation],
         "final_ref_body": final_state.ref_body,
+        "earth_photo": ep_photo,
         "tiers": {
             "within_0_5_ly": end_ly <= 0.5,
             "solar_system_0_01_ly": end_ly <= 0.01,
             "inner_solar_system_2_au": end_au <= 2.0,
             "earth_viewing_distance": end_earth_au <= earth_view_au,
+            "earth_photo_10pct_fov": ep_photo["reached"] or early_stop_reason == "earth_photo_10pct_fov",
         },
     }

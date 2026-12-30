@@ -27,6 +27,7 @@ from .coords import (
     CameraPose,
     SpawnSpec,
     apply_pose_action,
+    check_earth_photo_goal,
     dist_earth_au,
     dist_sol_au,
     dist_sol_ly,
@@ -251,7 +252,7 @@ async def run_episode_multiplexed(
     model_name: str,
     boot_s: float,
     earth_view_au: float = EARTH_VIEW_AU_DEFAULT,
-    goal_tier: str = "inner_solar_system",
+    goal_tier: str = "earth_photo",
     on_episode_complete=None,
     trial_index: int = 0,
     observer: Optional[LiveObserver] = None,
@@ -398,8 +399,11 @@ async def run_episode_multiplexed(
             post_sol_ly = dist_sol_ly(pose.abs_pos)
             post_sol_au = dist_sol_au(pose.abs_pos)
             post_earth_au = dist_earth_au(pose.abs_pos)
+            earth_photo = check_earth_photo_goal(pose)
             reached_goal_reason: Optional[str] = None
-            if goal_tier == "earth" and earth_view_au > 0 and post_earth_au <= earth_view_au:
+            if goal_tier == "earth_photo" and earth_photo["reached"]:
+                reached_goal_reason = "earth_photo_10pct_fov"
+            elif goal_tier == "earth" and earth_view_au > 0 and post_earth_au <= earth_view_au:
                 reached_goal_reason = "earth_viewing_distance"
             elif goal_tier == "inner_solar_system" and post_sol_au <= 2.0:
                 reached_goal_reason = "inner_solar_system_2_au"
@@ -419,6 +423,7 @@ async def run_episode_multiplexed(
                 "fov_deg": cur_fov,
                 "dist_sol_ly": round(post_sol_ly, 6),
                 "dist_earth_au": round(post_earth_au, 5),
+                "earth_photo": earth_photo,
                 "action": clean_action,
                 "exec_result": exec_res,
                 "finish_reason": action.get("_finish_reason"),
@@ -650,7 +655,7 @@ async def _run_batch_async(
                 model_name=model_label,
                 boot_s=boot_s,
                 earth_view_au=args.earth_view_au,
-                goal_tier=getattr(args, "goal_tier", "inner_solar_system"),
+                goal_tier=getattr(args, "goal_tier", "earth_photo"),
                 on_episode_complete=_refresh_batch_replay,
                 trial_index=ep,
                 observer=observer,
@@ -1155,7 +1160,7 @@ def main() -> int:
     pr.add_argument("--jpeg-quality", type=int, default=92, help="JPEG quality when --image-format=jpeg (default: 92)")
     pr.add_argument("--cache-window", type=int, default=15, help="Multi-turn conversation turns before checkpoint compaction (default: 15; 0 = legacy stateless)")
     pr.add_argument("--timeout-s", type=int, default=75, help="Per-attempt HTTP timeout in seconds (default: 75)")
-    pr.add_argument("--goal-tier", choices=list(GOAL_TIERS), default="inner_solar_system", help="Automatic early-stop goal zone (default: inner_solar_system <= 2 AU; use earth for <= 0.05 AU)")
+    pr.add_argument("--goal-tier", choices=list(GOAL_TIERS), default="earth_photo", help="Automatic early-stop goal zone (default: earth_photo = Earth in frame >=10% vertical FOV with Sun >=15 deg off-axis)")
     pr.add_argument("--episodes", type=int, default=5)
     pr.add_argument("--concurrency", type=int, default=5, help="Concurrent async episodes multiplexed on 1 SpaceEngine (default: 5)")
     pr.add_argument("--batch-dir", default="", help="Optional fixed output directory for resumable runs")

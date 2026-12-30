@@ -24,7 +24,7 @@ Your goal is to navigate back to **the Solar System / Earth** purely by reading 
 - Bright nearby stars and constellations (Sirius, Alpha Centauri, Procyon, Orion / Betelgeuse / Rigel, Cassiopeia, Big Dipper, Vega, Altair, Arcturus, Southern Cross, etc.)
 - The Milky Way galactic plane, dust lanes, Magellanic Clouds, Andromeda, and galaxy clusters (at multi-kly / Mly scales)
 - Parallax shifts of nearby stars as you fly sideways (the Sun is a G2V yellow-white star; once inside the Solar System, inner planets become visible as you approach Sol -> Earth at ~1 AU).
-- The episode ends automatically as a SUCCESS as soon as you reach the configured goal zone (or when you call declare_found, or hit the step limit).
+- The episode ends automatically as a SUCCESS as soon as you reach the configured goal zone (default: Earth clearly visible in frame, filling >= 10% of the vertical FOV, with the Sun >= 15 deg off-axis so solar glare does not block Earth; or when you call declare_found, or hit the step limit).
 
 AVAILABLE ACTIONS (reply with ONE valid JSON object only, no markdown fences):
 1. {"action": "look", "yaw_deg": <float -180..180>, "pitch_deg": <float -90..90>, "roll_deg": <float -180..180>, "thought": "<short note>"}
