@@ -8,7 +8,24 @@ An agent is dropped at a seeded random point several light-years from Earth, fac
 
 ---
 
-## Initial Leaderboard (`v0.1` baseline — `medium`: 3.0–8.0 ly shell, seeds `100–104`, 15 steps)
+## Leaderboard
+
+> **Fairness note:** `v0.1` (15 steps) and `v0.2` (50 steps + Earth viewing-distance early stop) use different turn budgets and are reported in separate tables below so runs with different limits are never mixed.
+
+### `v0.2` Async Suite (`medium`: 3.0–8.0 ly shell, seeds `100–104`, 50 steps, `concurrency=5`, `earth_view_au=0.05`)
+
+| Model | Wall Clock | Mean Final Dist | Best Final Dist | Mean Progress (mean ± SE) | Mean Aim Error | `< 0.5 ly` | Earth View | Valid Steps | Est. Cost |
+| --- | ---: | ---: | ---: | ---: | ---: | :---: | :---: | ---: | ---: |
+| **`google-gemma-4-31b-instruct`** | `38.0 m` | `10.9883 ly` | `5.58 ly` | `-74.38% ± 41.72%` | `92.31°` | 0 / 5 | 0 / 5 | 98.4% | `$0.1024` |
+| **`claude-haiku-5.5`** | `24.5 m` | `11.2179 ly` | `4.34 ly` | `-96.22% ± 55.34%` | `71.66°` | 0 / 5 | 0 / 5 | 91.6% | `$0.0684` |
+| **`qwen-4-35b-a3b`** | `20.8 m` | `10.4629 ly` | `4.75 ly` | `-107.18% ± 106.36%` | `63.19°` | 0 / 5 | 0 / 5 | 97.2% | `$0.0506` |
+| **`mistral-5-flash`** *(flagged)*\* | `21.5 m` | `6.7651 ly` | `3.08 ly` | `-4.64% ± 10.22%` | `70.34°` | 0 / 5 | 0 / 5 | 88.4% | `$0.1424` |
+
+*\*Anomaly flags (full token/finish-reason breakdown in [`results/leaderboard.json`](results/leaderboard.json)):*
+- `mistral-5-flash`: hit `finish_reason=length` on `18/181` steps (`9.9% > 5%`) and stopped early at step `181/250` on the `$0.14` budget cap.
+- `google-gemma-4-31b-instruct` (`4/250`), `qwen-4-35b-a3b` (`5/250`), and `claude-haiku-5.5` (`13/250`) had minor transient upstream connection/402 errors; all 5 episodes completed with `0` (`Gemma 4`, `Haiku 5.5`) or `1` (`Qwen 4`, `0.4%`) length truncations.
+
+### `v0.1` Baseline (`medium`: 3.0–8.0 ly shell, seeds `100–104`, 15 steps)
 
 All models ran on the exact same 5 deterministic spawns (`mean start = 6.357 ly` from Sol, `reasoning_effort=high`, `1920x1080` PNG observations, zero HUD/labels):
 
@@ -44,9 +61,14 @@ flowchart LR
     F --> G[Observatory Replay Viewer<br/>replay.html]
 ```
 
-### Single-GPU Async Multiplexing, Anti-Cheat Lockdown & Ground-Truth Scoring
+### Single-GPU Async Multiplexing, Observability, Anti-Cheat Lockdown & Ground-Truth Scoring
+
+Because SpaceEngine `0.991` is a real-time 3D GPU simulator rather than a container/CLI task suite, this repo uses a thin custom async runner with strict standard boundaries: isolated runtime per trial, structured append-only event logs, atomic live status snapshots, separate offline re-scoring, and pluggable model adapters.
 
 - **Async single-GPU multiplexing (`--concurrency 5` default):** In VLM navigation, 90%+ of runtime is waiting on LLM API calls (`20–40 s/step`). Instead of launching 5 SpaceEngine instances (which would OOM an 8 GB GPU), v0.2 boots **one** SpaceEngine process (~2.8 GB VRAM) and runs `N` episodes concurrently in `asyncio`, multiplexing exact 128-bit `GotoLocation` render slots (~1 s each) behind parallel API calls for a **5–8× speedup with zero extra VRAM**. Pass `--sync-xtest` if you want the legacy sequential XTest key-holding mode.
+- **Modern defaults & runaway guardrails:** Default budget is `50` steps (`--max-steps 50`), while `max_tokens` and `temperature` are omitted by default so provider ceilings and reasoning-model defaults apply without silent truncation. Use `--max-cost-usd` and `--stuck-threshold` (default `10`) for safe spend/loop bounds.
+- **Live third-party observability & interrupt/resume:** Every run writes `manifest.json`, flushed append-only `events.jsonl`, atomic `live_status.json` (for external watchdogs/dashboards without stdout scraping), per-episode `actions.jsonl` + `episode.json`, and a human-readable `report.md` with token/cost breakdowns and automated anomaly flags. `SIGINT`/`SIGTERM` cleanly flushes in-flight episodes as `interrupted` (separate from `infra_error` and model failures), shuts down SpaceEngine, and prints the exact `--resume` and `rescore` commands.
+- **Offline re-scoring (`se_bench.py rescore <dir>`):** Re-evaluates saved trajectories (`actions.jsonl` + pinned `spawn` specs) deterministically with zero LLM API calls and regenerates `summary.json`, `report.md`, and `replay.html`.
 - **50-step budget + live Earth viewing-distance early-stop (`--earth-view-au 0.05`):** Default budget is `50` steps so strong models have runway to decelerate into the inner Solar System. Because simulation time is frozen at `2026-03-04 13:55:12.75 UTC` (`TimeScale 0`), Earth's exact 128-bit center (`|Earth - Sol| = 0.99257 AU`) is known to millimeter precision; episodes automatically complete as a **success** the moment the camera flies within `0.05 AU` (`~7.5M km`) of Earth (set `--earth-view-au 0` to disable early stop).
 - **Isolated profile (`-paths=`):** Never touches your personal SpaceEngine config, saves, or places.
 - **Allowlist-only `keys.cfg`:** Wipes every single SpaceEngine keybinding to `""`, then rebinds only 6-DOF flight/look/FOV keys plus the harness-only console key (`F12`, blocked from raw agent input). `FindObject`, `StarsBrowser`, `UniverseMap`, `Wiki`, `SelectHomeObject`, `Goto`, and all label/orbit/constellation toggles are completely disabled.
@@ -102,13 +124,14 @@ Environment overrides (auto-discovered if omitted):
 
 ### Quick Start
 
-Verify your isolated off-screen 1080p setup with the deterministic scripted agent (`$0` API cost):
+Preflight your environment, credentials, and seeded spawns with zero LLM spend (does not boot SpaceEngine), then verify off-screen 1080p rendering with the deterministic scripted smoke test:
 
 ```bash
+python3 se_bench.py run --agent random --dry-run
 python3 se_bench.py smoke --seed 42
 ```
 
-Run a 5-episode async benchmark (50-step cap, Earth viewing-distance early-stop, 5 concurrent episodes on 1 SpaceEngine) with any OpenAI-compatible vision model:
+Run a 5-episode async benchmark (50-step cap, Earth viewing-distance early-stop, 5 concurrent episodes on 1 SpaceEngine, optional `$0.15` spend guardrail) with any OpenAI-compatible vision model:
 
 ```bash
 export OPENAI_API_KEY="your-key"
@@ -122,8 +145,16 @@ python3 se_bench.py run \
   --concurrency 5 \
   --max-steps 50 \
   --earth-view-au 0.05 \
+  --max-cost-usd 0.15 \
   --reasoning-effort high \
   --seed 100
+```
+
+Resume an interrupted run or re-score a saved batch offline with zero LLM API calls:
+
+```bash
+python3 se_bench.py run --agent openai --model gpt-6.3-astra --resume runs/<run_id> --retry-failed
+python3 se_bench.py rescore runs/<run_id>
 ```
 
 Run the free random baseline or capture a 6-direction skybox panorama:

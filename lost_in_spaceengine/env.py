@@ -299,6 +299,15 @@ class X11Controller:
         self.park_cursor()
         time.sleep(0.16)
 
+    def has_spaceengine_window(self) -> bool:
+        wtree = subprocess.run(
+            ["xwininfo", "-root", "-tree", "-display", self.display_str],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        return bool(re.search(r'^\s+(0x[0-9a-f]+)\s+"SpaceEngine', wtree.stdout, re.M))
+
     def send_wm_delete_spaceengine(self) -> bool:
         wtree = subprocess.run(
             ["xwininfo", "-root", "-tree", "-display", self.display_str],
@@ -600,10 +609,34 @@ class SpaceEngineEnv:
         if settle_s > 0:
             time.sleep(settle_s)
 
+    def _is_alive(self) -> bool:
+        return self._se is not None and self._se.poll() is None and self.x11.has_spaceengine_window()
+
+    def _ensure_alive(self, pose: CameraPose) -> None:
+        if self._is_alive():
+            return
+        print("[SpaceEngineEnv] SpaceEngine window lost/exited; auto-rebooting at current pose...", flush=True)
+        recovery_spawn = SpawnSpec(
+            seed=0,
+            abs_pos=pose.abs_pos,
+            orientation=pose.orientation,
+            velocity_ly_s=pose.velocity_ly_s,
+            fov_deg=pose.fov_deg,
+            dist_sol_ly=0.0,
+        )
+        self.start(recovery_spawn)
+
     def render_pose(self, pose: CameraPose, output_path: pathlib.Path, settle_s: float = 0.25) -> pathlib.Path:
-        """Teleport SpaceEngine to `pose` and capture a 1920x1080 PNG frame."""
-        self.teleport_pose(pose, settle_s=settle_s)
-        return self.capture_frame(output_path)
+        """Teleport SpaceEngine to `pose` and capture a 1920x1080 PNG frame, auto-rebooting if SpaceEngine crashed."""
+        for attempt in range(2):
+            self._ensure_alive(pose)
+            self.teleport_pose(pose, settle_s=settle_s)
+            self.capture_frame(output_path)
+            if self._is_alive():
+                return output_path
+            if attempt == 0:
+                print("[SpaceEngineEnv] SpaceEngine died during render_pose; rebooting and retrying...", flush=True)
+        raise RuntimeError("SpaceEngine failed to stay alive across render_pose retry")
 
     def teleport(self, spawn: SpawnSpec) -> None:
         """Instantly teleport inside an active Planetarium session via console script."""

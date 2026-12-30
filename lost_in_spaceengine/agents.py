@@ -9,6 +9,7 @@ import os
 import pathlib
 import random
 import re
+import time
 from typing import Any
 
 import requests
@@ -84,6 +85,14 @@ class RandomBaselineAgent(BaseAgent):
         }
 
 
+class InfraError(RuntimeError):
+    """Infrastructure/transport error (HTTP 402/429/5xx, timeout, connection drop), distinct from model capability."""
+
+    def __init__(self, message: str, meta: dict[str, Any] | None = None) -> None:
+        super().__init__(message)
+        self.meta = meta or {}
+
+
 class OpenAIVisionAgent(BaseAgent):
     """Vision LLM agent speaking the OpenAI Chat Completions API (OpenAI, Antseed, OpenRouter, Gemini, vLLM, llama.cpp)."""
 
@@ -93,11 +102,12 @@ class OpenAIVisionAgent(BaseAgent):
         base_url: str = "https://api.openai.com/v1",
         api_key: str | None = None,
         api_key_env: str = "OPENAI_API_KEY",
-        temperature: float = 0.2,
-        max_tokens: int = 16384,
+        temperature: float | None = None,
+        max_tokens: int | None = None,
         reasoning_effort: str | None = "high",
         image_detail: str = "high",
         timeout_s: int = 180,
+        max_retries: int = 4,
     ) -> None:
         self.model = model
         self.base_url = base_url.rstrip("/")
@@ -107,6 +117,7 @@ class OpenAIVisionAgent(BaseAgent):
         self.reasoning_effort = reasoning_effort
         self.image_detail = image_detail
         self.timeout_s = timeout_s
+        self.max_retries = max_retries
 
     def _encode_png(self, path: pathlib.Path) -> str:
         return base64.b64encode(path.read_bytes()).decode("ascii")
@@ -119,10 +130,17 @@ class OpenAIVisionAgent(BaseAgent):
         try:
             obj = json.loads(cleaned)
         except json.JSONDecodeError:
-            m = re.search(r"\{.*\}", cleaned, re.S)
-            if not m:
+            idx = cleaned.find("{")
+            if idx == -1:
                 raise
-            obj = json.loads(m.group(0))
+            decoder = json.JSONDecoder()
+            try:
+                obj, _ = decoder.raw_decode(cleaned[idx:])
+            except json.JSONDecodeError:
+                m = re.search(r"\{.*\}", cleaned, re.S)
+                if not m:
+                    raise
+                obj = json.loads(m.group(0))
         # Unwrap occasional nested {"action": {"action": "look", ...}} responses cleanly.
         if isinstance(obj, dict) and isinstance(obj.get("action"), dict):
             obj = obj["action"]
@@ -152,8 +170,6 @@ class OpenAIVisionAgent(BaseAgent):
         b64 = self._encode_png(image_path)
         payload: dict[str, Any] = {
             "model": self.model,
-            "temperature": self.temperature,
-            "max_tokens": self.max_tokens,
             "messages": [
                 {"role": "system", "content": SYSTEM_PROMPT},
                 {
@@ -168,6 +184,10 @@ class OpenAIVisionAgent(BaseAgent):
                 },
             ],
         }
+        if self.temperature is not None:
+            payload["temperature"] = self.temperature
+        if self.max_tokens is not None:
+            payload["max_tokens"] = self.max_tokens
         if self.reasoning_effort and self.reasoning_effort != "none":
             payload["reasoning_effort"] = self.reasoning_effort
 
@@ -175,23 +195,50 @@ class OpenAIVisionAgent(BaseAgent):
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
 
-        resp = requests.post(
-            f"{self.base_url}/chat/completions",
-            headers=headers,
-            json=payload,
-            timeout=self.timeout_s,
-        )
-        # Gracefully drop reasoning_effort if an OpenAI-compatible backend rejects that field.
-        if resp.status_code == 400 and "reasoning_effort" in payload:
-            payload.pop("reasoning_effort", None)
-            resp = requests.post(
-                f"{self.base_url}/chat/completions",
-                headers=headers,
-                json=payload,
-                timeout=self.timeout_s,
+        resp = None
+        last_exc: Exception | None = None
+        retries_used = 0
+        for attempt in range(self.max_retries):
+            try:
+                resp = requests.post(
+                    f"{self.base_url}/chat/completions",
+                    headers=headers,
+                    json=payload,
+                    timeout=self.timeout_s,
+                )
+                # Gracefully drop optional fields if a backend rejects them with 400.
+                if resp.status_code == 400 and ("reasoning_effort" in payload or "temperature" in payload):
+                    payload.pop("reasoning_effort", None)
+                    payload.pop("temperature", None)
+                    resp = requests.post(
+                        f"{self.base_url}/chat/completions",
+                        headers=headers,
+                        json=payload,
+                        timeout=self.timeout_s,
+                    )
+                if resp.status_code in (402, 429, 500, 502, 503, 504) and attempt < self.max_retries - 1:
+                    retries_used += 1
+                    backoff = (2.0 ** attempt) * (2.5 if resp.status_code == 402 else 1.5) + random.uniform(0.2, 1.0)
+                    time.sleep(backoff)
+                    continue
+                break
+            except (requests.exceptions.Timeout, requests.exceptions.ConnectionError) as exc:
+                last_exc = exc
+                if attempt < self.max_retries - 1:
+                    retries_used += 1
+                    time.sleep((2.0 ** attempt) * 1.5 + random.uniform(0.2, 1.0))
+                    continue
+                raise InfraError(f"Network error after {attempt + 1} attempts: {exc}", meta={"api_retries": retries_used}) from exc
+        if resp is None:
+            raise InfraError(str(last_exc or "Request failed without response"), meta={"api_retries": retries_used})
+        if resp.status_code in (401, 402, 403, 429, 500, 502, 503, 504):
+            raise InfraError(
+                f"HTTP {resp.status_code}: {resp.text[:240]}",
+                meta={"status_code": resp.status_code, "api_retries": retries_used},
             )
         resp.raise_for_status()
         data = resp.json()
+        resolved_model = data.get("model")
         choice = data["choices"][0]
         msg = choice["message"]
         raw_text = msg.get("content")
@@ -207,6 +254,8 @@ class OpenAIVisionAgent(BaseAgent):
                 "usage": usage,
                 "reasoning_text": rc,
                 "raw_response": raw_text,
+                "resolved_model": resolved_model,
+                "api_retries": retries_used,
             }
             raise err
         try:
@@ -217,13 +266,22 @@ class OpenAIVisionAgent(BaseAgent):
                 "usage": usage,
                 "reasoning_text": rc,
                 "raw_response": raw_text,
+                "resolved_model": resolved_model,
+                "api_retries": retries_used,
             }
             raise
         parsed["_raw_response"] = raw_text
         parsed["_finish_reason"] = finish_reason
+        parsed["_resolved_model"] = resolved_model
+        parsed["_api_retries"] = retries_used
         if usage:
             parsed["_usage"] = usage
         if rc:
             parsed["_reasoning_text"] = rc
             parsed["_reasoning_chars"] = len(rc)
+            parsed["_reasoning_source"] = "api_reasoning_content"
+        elif parsed.get("thought") or parsed.get("reasoning"):
+            parsed["_reasoning_source"] = "assistant_thought"
+        else:
+            parsed["_reasoning_source"] = None
         return parsed

@@ -7,17 +7,19 @@ import argparse
 import asyncio
 import datetime
 import json
+import os
 import pathlib
 import shutil
+import signal
 import statistics
 import sys
 import time
-from typing import Optional
+from typing import Any, Optional
 
 import numpy as np
 from PIL import Image
 
-from .agents import BaseAgent, OpenAIVisionAgent, RandomBaselineAgent, ScriptedSmokeAgent
+from .agents import BaseAgent, InfraError, OpenAIVisionAgent, RandomBaselineAgent, ScriptedSmokeAgent
 from .coords import (
     DIFFICULTY_PRESETS,
     EARTH_VIEW_AU_DEFAULT,
@@ -31,6 +33,17 @@ from .coords import (
 )
 from .env import REPO_ROOT, SpaceEngineEnv
 from .replay import write_batch_replay, write_episode_replay
+from .reporting import (
+    LiveObserver,
+    atomic_write_json,
+    detect_anomalies,
+    git_commit_sha,
+    make_run_id,
+    rescore_batch,
+    summarize_history_metrics,
+    utc_now_iso,
+    write_report_md,
+)
 
 
 def frame_diff_stats(p1: pathlib.Path, p2: pathlib.Path) -> dict:
@@ -232,6 +245,12 @@ async def run_episode_multiplexed(
     boot_s: float,
     earth_view_au: float = EARTH_VIEW_AU_DEFAULT,
     on_episode_complete=None,
+    trial_index: int = 0,
+    observer: Optional[LiveObserver] = None,
+    stop_event: Optional[asyncio.Event] = None,
+    max_cost_usd: Optional[float] = None,
+    stuck_threshold: int = 10,
+    is_local_free: bool = False,
 ) -> dict:
     """Run one episode asynchronously on a shared SpaceEngine renderer via exact 128-bit GotoLocation multiplexing."""
     run_dir.mkdir(parents=True, exist_ok=True)
@@ -245,9 +264,16 @@ async def run_episode_multiplexed(
     history: list[dict] = []
     declared_found = False
     early_stop_reason: Optional[str] = None
+    episode_status = "completed"
     prev_frame: Optional[pathlib.Path] = None
     needs_render = True
     t_ep_start = time.time()
+    started_at_utc = utc_now_iso()
+    consecutive_stuck = 0
+    last_stuck_sig: Optional[str] = None
+
+    if observer is not None:
+        observer.trial_started(trial_index=trial_index, seed=spawn.seed)
 
     print(
         f"[seed={spawn.seed} ({spawn.difficulty})] Started async episode at {spawn.dist_sol_ly:.4f} ly from Sol "
@@ -255,120 +281,212 @@ async def run_episode_multiplexed(
         flush=True,
     )
 
-    for step in range(max_steps):
-        frame_path = frames_dir / f"step_{step:03d}.png"
-        if needs_render or prev_frame is None:
-            async with se_lock:
-                await asyncio.to_thread(env.render_pose, pose, frame_path)
-        else:
-            shutil.copy2(prev_frame, frame_path)
+    try:
+        for step in range(max_steps):
+            if stop_event is not None and stop_event.is_set():
+                episode_status = "interrupted"
+                early_stop_reason = "interrupted"
+                break
+            if max_cost_usd is not None and observer is not None and observer.cost_usd_so_far >= max_cost_usd:
+                early_stop_reason = "budget_cap"
+                break
 
-        diff = frame_diff_stats(prev_frame, frame_path) if prev_frame else None
-        prev_frame = frame_path
+            frame_path = frames_dir / f"step_{step:03d}.png"
+            if needs_render or prev_frame is None:
+                async with se_lock:
+                    await asyncio.to_thread(env.render_pose, pose, frame_path)
+            else:
+                shutil.copy2(prev_frame, frame_path)
 
-        pre_sol_ly = dist_sol_ly(pose.abs_pos)
-        pre_earth_au = dist_earth_au(pose.abs_pos)
-        cur_speed = pose.velocity_ly_s
-        cur_fov = pose.fov_deg
-        meta = {
-            "step": step,
-            "max_steps": max_steps,
-            "speed_ly_s": cur_speed,
-            "fov_deg": cur_fov,
-            "min_ly": min_ly,
-            "max_ly": max_ly,
-            "earth_view_au": earth_view_au,
-        }
+            diff = frame_diff_stats(prev_frame, frame_path) if prev_frame else None
+            prev_frame = frame_path
 
-        t_act = time.time()
-        try:
-            action = await agent.act_async(frame_path, step, meta, history)
-        except Exception as exc:
+            pre_sol_ly = dist_sol_ly(pose.abs_pos)
+            pre_earth_au = dist_earth_au(pose.abs_pos)
+            cur_speed = pose.velocity_ly_s
+            cur_fov = pose.fov_deg
+            meta = {
+                "step": step,
+                "max_steps": max_steps,
+                "speed_ly_s": cur_speed,
+                "fov_deg": cur_fov,
+                "min_ly": min_ly,
+                "max_ly": max_ly,
+                "earth_view_au": earth_view_au,
+            }
+
+            t_act = time.time()
+            try:
+                action = await agent.act_async(frame_path, step, meta, history)
+            except asyncio.CancelledError:
+                episode_status = "interrupted"
+                early_stop_reason = "interrupted"
+                break
+            except Exception as exc:
+                agent_s = time.time() - t_act
+                err_meta = getattr(exc, "meta", {}) or {}
+                is_infra = isinstance(exc, InfraError)
+                step_cost = float((err_meta.get("usage") or {}).get("estimated_cost") or 0.0)
+                record = {
+                    "step": step,
+                    "timestamp_utc": utc_now_iso(),
+                    "frame": frame_path.name,
+                    "frame_diff_from_prev": diff,
+                    "agent_latency_s": round(agent_s, 3),
+                    "speed_ly_s": cur_speed,
+                    "fov_deg": cur_fov,
+                    "dist_sol_ly": round(pre_sol_ly, 6),
+                    "dist_earth_au": round(pre_earth_au, 5),
+                    "error": f"{'infra_error' if is_infra else 'agent_error'}: {exc}",
+                    "error_kind": "infra_error" if is_infra else "model_error",
+                    "api_retries": int(err_meta.get("api_retries") or 0),
+                    "finish_reason": err_meta.get("finish_reason"),
+                    "resolved_model": err_meta.get("resolved_model"),
+                    "usage": err_meta.get("usage"),
+                    "reasoning_text": err_meta.get("reasoning_text", ""),
+                    "reasoning_source": "api_reasoning_content" if err_meta.get("reasoning_text") else None,
+                    "raw_response": err_meta.get("raw_response"),
+                }
+                history.append(record)
+                with open(actions_jsonl, "a", encoding="utf-8") as jf:
+                    jf.write(json.dumps(record) + "\n")
+                    jf.flush()
+                if observer is not None:
+                    observer.step_recorded(
+                        trial_index=trial_index,
+                        seed=spawn.seed,
+                        step_index=step,
+                        action_name=None,
+                        step_cost_usd=step_cost,
+                        retries=record["api_retries"],
+                        infra_error=is_infra,
+                        dist_sol_ly=round(pre_sol_ly, 6),
+                        dist_earth_au=round(pre_earth_au, 5),
+                    )
+                needs_render = False
+                sig = f"err:{record['error_kind']}"
+                consecutive_stuck = consecutive_stuck + 1 if sig == last_stuck_sig else 1
+                last_stuck_sig = sig
+                print(
+                    f"  [seed={spawn.seed}] step {step:02d}: {record['error_kind']} ({agent_s:.1f}s): {exc}",
+                    flush=True,
+                )
+                if is_infra and consecutive_stuck >= 5:
+                    episode_status = "infra_error"
+                    early_stop_reason = "infra_error"
+                    break
+                if stuck_threshold > 0 and consecutive_stuck >= stuck_threshold:
+                    early_stop_reason = "stuck_loop"
+                    break
+                continue
             agent_s = time.time() - t_act
-            err_meta = getattr(exc, "meta", {}) or {}
+
+            try:
+                pose, exec_res, needs_render = apply_pose_action(pose, action)
+            except Exception as exc:
+                exec_res = {"action": action.get("action"), "status": "error", "error": str(exc)}
+                needs_render = False
+
+            post_sol_ly = dist_sol_ly(pose.abs_pos)
+            post_earth_au = dist_earth_au(pose.abs_pos)
+            reached_earth = earth_view_au > 0 and post_earth_au <= earth_view_au
+
+            clean_action = {k: v for k, v in action.items() if not k.startswith("_")}
+            step_cost = float((action.get("_usage") or {}).get("estimated_cost") or 0.0)
             record = {
                 "step": step,
+                "timestamp_utc": utc_now_iso(),
                 "frame": frame_path.name,
                 "frame_diff_from_prev": diff,
                 "agent_latency_s": round(agent_s, 3),
                 "speed_ly_s": cur_speed,
                 "fov_deg": cur_fov,
-                "dist_sol_ly": round(pre_sol_ly, 6),
-                "dist_earth_au": round(pre_earth_au, 5),
-                "error": f"agent_error: {exc}",
-                "finish_reason": err_meta.get("finish_reason"),
-                "usage": err_meta.get("usage"),
-                "reasoning_text": err_meta.get("reasoning_text", ""),
-                "raw_response": err_meta.get("raw_response"),
+                "dist_sol_ly": round(post_sol_ly, 6),
+                "dist_earth_au": round(post_earth_au, 5),
+                "action": clean_action,
+                "exec_result": exec_res,
+                "finish_reason": action.get("_finish_reason"),
+                "resolved_model": action.get("_resolved_model"),
+                "api_retries": int(action.get("_api_retries") or 0),
+                "raw_response": action.get("_raw_response"),
+                "reasoning_text": action.get("_reasoning_text", ""),
+                "reasoning_source": action.get("_reasoning_source"),
             }
+            if "_usage" in action:
+                record["usage"] = action["_usage"]
+            if "_reasoning_chars" in action:
+                record["reasoning_chars"] = action["_reasoning_chars"]
+            if reached_earth:
+                record["early_stop"] = "earth_viewing_distance"
             history.append(record)
-            with open(actions_jsonl, "a") as jf:
+            with open(actions_jsonl, "a", encoding="utf-8") as jf:
                 jf.write(json.dumps(record) + "\n")
-            needs_render = False
-            print(f"  [seed={spawn.seed}] step {step:02d}: agent error ({agent_s:.1f}s): {exc}", flush=True)
-            continue
-        agent_s = time.time() - t_act
+                jf.flush()
+            if observer is not None:
+                observer.step_recorded(
+                    trial_index=trial_index,
+                    seed=spawn.seed,
+                    step_index=step,
+                    action_name=str(clean_action.get("action") or ""),
+                    step_cost_usd=step_cost,
+                    retries=record["api_retries"],
+                    infra_error=False,
+                    dist_sol_ly=round(post_sol_ly, 6),
+                    dist_earth_au=round(post_earth_au, 5),
+                )
 
-        try:
-            pose, exec_res, needs_render = apply_pose_action(pose, action)
-        except Exception as exc:
-            exec_res = {"action": action.get("action"), "status": "error", "error": str(exc)}
-            needs_render = False
+            if exec_res.get("status") != "ok":
+                sig = f"fail:{clean_action.get('action')}:{exec_res.get('error')}"
+                consecutive_stuck = consecutive_stuck + 1 if sig == last_stuck_sig else 1
+                last_stuck_sig = sig
+            else:
+                consecutive_stuck = 0
+                last_stuck_sig = None
 
-        post_sol_ly = dist_sol_ly(pose.abs_pos)
-        post_earth_au = dist_earth_au(pose.abs_pos)
-        reached_earth = earth_view_au > 0 and post_earth_au <= earth_view_au
-
-        record = {
-            "step": step,
-            "frame": frame_path.name,
-            "frame_diff_from_prev": diff,
-            "agent_latency_s": round(agent_s, 3),
-            "speed_ly_s": cur_speed,
-            "fov_deg": cur_fov,
-            "dist_sol_ly": round(post_sol_ly, 6),
-            "dist_earth_au": round(post_earth_au, 5),
-            "action": {k: v for k, v in action.items() if not k.startswith("_")},
-            "exec_result": exec_res,
-            "finish_reason": action.get("_finish_reason"),
-            "raw_response": action.get("_raw_response"),
-            "reasoning_text": action.get("_reasoning_text", ""),
-        }
-        if "_usage" in action:
-            record["usage"] = action["_usage"]
-        if "_reasoning_chars" in action:
-            record["reasoning_chars"] = action["_reasoning_chars"]
-        if reached_earth:
-            record["early_stop"] = "earth_viewing_distance"
-        history.append(record)
-        with open(actions_jsonl, "a") as jf:
-            jf.write(json.dumps(record) + "\n")
-
-        thought = str(record["action"].get("thought") or record["action"].get("reasoning") or "")[:75]
-        print(
-            f"  [seed={spawn.seed}] step {step:02d}/{max_steps}: {record['action'].get('action')} "
-            f"({exec_res.get('status')}, {agent_s:.1f}s) | sol={post_sol_ly:.4f}ly earth={post_earth_au:.3f}AU | {thought}",
-            flush=True,
-        )
-
-        if reached_earth:
-            early_stop_reason = "earth_viewing_distance"
+            thought = str(clean_action.get("thought") or clean_action.get("reasoning") or "")[:75]
             print(
-                f"  [seed={spawn.seed}] EARLY STOP: within Earth viewing distance "
-                f"({post_earth_au:.5f} AU <= {earth_view_au} AU) at step {step + 1}!",
+                f"  [seed={spawn.seed}] step {step:02d}/{max_steps}: {clean_action.get('action')} "
+                f"({exec_res.get('status')}, {agent_s:.1f}s) | sol={post_sol_ly:.4f}ly earth={post_earth_au:.3f}AU | {thought}",
                 flush=True,
             )
-            break
-        if exec_res.get("terminal"):
-            declared_found = True
-            break
 
-    final_frame = frames_dir / f"step_{len(history):03d}_final.png"
-    if needs_render or prev_frame is None:
-        async with se_lock:
-            await asyncio.to_thread(env.render_pose, pose, final_frame)
-    else:
-        shutil.copy2(prev_frame, final_frame)
+            if reached_earth:
+                early_stop_reason = "earth_viewing_distance"
+                print(
+                    f"  [seed={spawn.seed}] EARLY STOP: within Earth viewing distance "
+                    f"({post_earth_au:.5f} AU <= {earth_view_au} AU) at step {step + 1}!",
+                    flush=True,
+                )
+                break
+            if exec_res.get("terminal"):
+                declared_found = True
+                break
+            if stuck_threshold > 0 and consecutive_stuck >= stuck_threshold:
+                early_stop_reason = "stuck_loop"
+                print(
+                    f"  [seed={spawn.seed}] EARLY STOP: stuck_loop ({consecutive_stuck} consecutive identical errors).",
+                    flush=True,
+                )
+                break
+    except asyncio.CancelledError:
+        episode_status = "interrupted"
+        early_stop_reason = "interrupted"
+    except Exception as exc:
+        episode_status = "infra_error"
+        early_stop_reason = f"infra_error: {exc}"
+        print(f"  [seed={spawn.seed}] INFRA ERROR: {exc}", flush=True)
+
+    if episode_status == "completed":
+        final_frame = frames_dir / f"step_{len(history):03d}_final.png"
+        if needs_render or prev_frame is None:
+            try:
+                async with se_lock:
+                    await asyncio.to_thread(env.render_pose, pose, final_frame)
+            except Exception:
+                if prev_frame is not None:
+                    shutil.copy2(prev_frame, final_frame)
+        else:
+            shutil.copy2(prev_frame, final_frame)
 
     score = score_episode(
         spawn,
@@ -378,28 +496,40 @@ async def run_episode_multiplexed(
         early_stop_reason=early_stop_reason,
         earth_view_au=earth_view_au,
     )
-    total_cost = sum(float((r.get("usage") or {}).get("estimated_cost", 0.0) or 0.0) for r in history)
-    valid_steps = sum(1 for r in history if "action" in r and not (r.get("error") and not r.get("action")))
+    metrics = summarize_history_metrics(history, is_local_free=is_local_free)
     total_latency = sum(float(r.get("agent_latency_s", 0.0) or 0.0) for r in history)
     summary = {
         "timestamp": datetime.datetime.now().isoformat(),
+        "started_at_utc": started_at_utc,
+        "ended_at_utc": utc_now_iso(),
+        "status": episode_status,
+        "is_rescored": False,
         "model": model_name,
         "mode": "async_multiplexed",
         "boot_seconds": round(boot_s, 2),
         "wall_seconds": round(time.time() - t_ep_start, 2),
         "spawn": spawn.to_dict(),
         "score": score,
-        "estimated_cost_usd": round(total_cost, 6),
-        "valid_steps": valid_steps,
-        "total_steps": len(history),
+        "metrics": metrics,
+        "estimated_cost_usd": metrics["cost_usd"]["total"] if metrics["cost_usd"]["total"] is not None else 0.0,
+        "cost_status": metrics["cost_usd"]["status"],
+        "valid_steps": metrics["valid_steps"],
+        "total_steps": metrics["total_steps"],
         "total_agent_latency_s": round(total_latency, 2),
         "frames_dir": str(frames_dir),
         "actions_count": len(history),
     }
-    (run_dir / "episode.json").write_text(json.dumps(summary, indent=2))
+    atomic_write_json(run_dir / "episode.json", summary)
     replay_path = write_episode_replay(run_dir, model=model_name)
     summary["replay_html"] = str(replay_path)
-    (run_dir / "episode.json").write_text(json.dumps(summary, indent=2))
+    atomic_write_json(run_dir / "episode.json", summary)
+    if observer is not None:
+        observer.trial_finished(
+            trial_index=trial_index,
+            seed=spawn.seed,
+            status=episode_status,
+            final_dist_ly=score.get("final_dist_ly"),
+        )
     if on_episode_complete is not None:
         on_episode_complete()
     return summary
@@ -413,7 +543,8 @@ async def _run_batch_async(
     init_speed: float,
     diff_name: str,
     model_label: str,
-) -> list[dict]:
+    observer: LiveObserver,
+) -> tuple[list[dict], bool]:
     start_ep = args.start_episode
     end_ep = min(args.episodes, args.end_episode) if args.end_episode is not None else args.episodes
 
@@ -429,9 +560,15 @@ async def _run_batch_async(
                 cached_by_ep[ep] = json.loads(ep_json.read_text())
             continue
         if ep_json.exists() and not args.overwrite:
-            print(f"[episode {ep:02d} seed={ep_seed}] Already complete, loading cached episode.json", flush=True)
-            cached_by_ep[ep] = json.loads(ep_json.read_text())
-            continue
+            prev = json.loads(ep_json.read_text())
+            prev_status = prev.get("status", "completed")
+            if prev_status == "completed" or (not args.retry_failed and prev_status not in ("interrupted", "infra_error")):
+                print(f"[episode {ep:02d} seed={ep_seed}] Already complete, loading cached episode.json", flush=True)
+                cached_by_ep[ep] = prev
+                observer.completed += 1
+                observer.cost_usd_so_far += float(prev.get("estimated_cost_usd") or 0.0)
+                continue
+            print(f"[episode {ep:02d} seed={ep_seed}] Retrying previous status={prev_status}", flush=True)
         spawn = sample_spawn(
             seed=ep_seed,
             min_ly=min_ly,
@@ -442,8 +579,9 @@ async def _run_batch_async(
         )
         todo.append((ep, ep_seed, ep_dir, spawn))
 
+    observer.write_status()
     if not todo:
-        return [cached_by_ep[k] for k in sorted(cached_by_ep)]
+        return [cached_by_ep[k] for k in sorted(cached_by_ep)], False
 
     env = SpaceEngineEnv(display=args.display, vram_mb=args.vram_mb)
     concurrency = max(1, min(args.concurrency, len(todo)))
@@ -458,12 +596,31 @@ async def _run_batch_async(
     se_lock = asyncio.Lock()
     sem = asyncio.Semaphore(concurrency)
     results_by_ep = dict(cached_by_ep)
+    stop_event = asyncio.Event()
+    interrupted_flag = False
+    is_local_free = args.agent in ("scripted", "random")
+
+    loop = asyncio.get_running_loop()
+
+    def _handle_sig() -> None:
+        nonlocal interrupted_flag
+        interrupted_flag = True
+        stop_event.set()
+        print("\n[async batch] Interrupt received; stopping new steps and flushing active episodes...", flush=True)
+
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        try:
+            loop.add_signal_handler(sig, _handle_sig)
+        except NotImplementedError:
+            pass
 
     def _refresh_batch_replay() -> None:
         write_batch_replay(batch_dir, model=model_label)
 
     async def _worker(ep: int, ep_seed: int, ep_dir: pathlib.Path, spawn: SpawnSpec) -> None:
         async with sem:
+            if stop_event.is_set():
+                return
             agent = _make_agent(args, ep_seed)
             summary = await run_episode_multiplexed(
                 env=env,
@@ -478,15 +635,26 @@ async def _run_batch_async(
                 boot_s=boot_s,
                 earth_view_au=args.earth_view_au,
                 on_episode_complete=_refresh_batch_replay,
+                trial_index=ep,
+                observer=observer,
+                stop_event=stop_event,
+                max_cost_usd=args.max_cost_usd,
+                stuck_threshold=args.stuck_threshold,
+                is_local_free=is_local_free,
             )
             results_by_ep[ep] = summary
 
     try:
         await asyncio.gather(*(_worker(ep, ep_seed, ep_dir, spawn) for ep, ep_seed, ep_dir, spawn in todo))
     finally:
+        for sig in (signal.SIGINT, signal.SIGTERM):
+            try:
+                loop.remove_signal_handler(sig)
+            except NotImplementedError:
+                pass
         env.stop(graceful=True)
 
-    return [results_by_ep[k] for k in sorted(results_by_ep)]
+    return [results_by_ep[k] for k in sorted(results_by_ep)], interrupted_flag
 
 
 def cmd_smoke(args: argparse.Namespace) -> int:
@@ -526,22 +694,215 @@ def cmd_smoke(args: argparse.Namespace) -> int:
     return 0 if summary["score"].get("ok") else 1
 
 
+def _aggregate_tokens_and_timing(results: list[dict], is_local_free: bool) -> tuple[dict, str, Optional[float], dict]:
+    in_unc = cached = cache_w = out_vis = out_rea = tot = 0
+    has_in = has_cached = has_cache_w = has_out = has_rea = False
+    peak_ctx = 0
+    lat_p50s: list[float] = []
+    lat_p95s: list[float] = []
+    cost_statuses: set[str] = set()
+    total_cost = 0.0
+    has_cost = False
+
+    for r in results:
+        m = r.get("metrics") or {}
+        tok = m.get("tokens") or {}
+        if tok.get("input_uncached") is not None:
+            has_in = True
+            in_unc += int(tok["input_uncached"])
+        if tok.get("input_cached_read") is not None:
+            has_cached = True
+            cached += int(tok["input_cached_read"])
+        if tok.get("input_cache_write") is not None:
+            has_cache_w = True
+            cache_w += int(tok["input_cache_write"])
+        if tok.get("output_visible") is not None:
+            has_out = True
+            out_vis += int(tok["output_visible"])
+        if tok.get("output_reasoning") is not None:
+            has_rea = True
+            out_rea += int(tok["output_reasoning"])
+        if tok.get("total") is not None:
+            tot += int(tok["total"])
+        if tok.get("peak_context_tokens") is not None:
+            peak_ctx = max(peak_ctx, int(tok["peak_context_tokens"]))
+
+        tm = m.get("timing") or {}
+        if tm.get("llm_latency_ms_p50") is not None:
+            lat_p50s.append(float(tm["llm_latency_ms_p50"]))
+        if tm.get("llm_latency_ms_p95") is not None:
+            lat_p95s.append(float(tm["llm_latency_ms_p95"]))
+
+        cu = m.get("cost_usd") or {}
+        if cu.get("status"):
+            cost_statuses.add(str(cu["status"]))
+        if cu.get("total") is not None:
+            has_cost = True
+            total_cost += float(cu["total"])
+        elif r.get("estimated_cost_usd") is not None and not is_local_free:
+            total_cost += float(r["estimated_cost_usd"])
+
+    if is_local_free:
+        cost_status = "local_free"
+        cost_out: Optional[float] = 0.0
+    elif cost_statuses == {"exact"}:
+        cost_status = "exact"
+        cost_out = round(total_cost, 6)
+    elif has_cost and total_cost > 0:
+        cost_status = "estimated"
+        cost_out = round(total_cost, 6)
+    else:
+        cost_status = "unknown"
+        cost_out = None
+
+    tokens = {
+        "input_uncached": in_unc if has_in else None,
+        "input_cached_read": cached if has_cached else None,
+        "input_cache_write": cache_w if has_cache_w else None,
+        "output_visible": out_vis if has_out else None,
+        "output_reasoning": out_rea if has_rea else None,
+        "total": tot if (has_in or has_out) else None,
+        "peak_context_tokens": peak_ctx if has_in else None,
+    }
+    timing = {
+        "llm_latency_ms_p50": round(statistics.median(lat_p50s), 1) if lat_p50s else None,
+        "llm_latency_ms_p95": round(max(lat_p95s), 1) if lat_p95s else None,
+        "ttft_ms_p50": None,
+    }
+    return tokens, cost_status, cost_out, timing
+
+
+def _preflight_dry_run(args: argparse.Namespace, min_ly: float, max_ly: float, init_speed: float, diff_name: str) -> int:
+    """Validate environment, API credentials, and seeded spawns with zero LLM calls and without booting SpaceEngine."""
+    from .env import (
+        discover_deps_root,
+        discover_proton_dir,
+        discover_spaceengine_dir,
+        discover_steam_dir,
+        resolve_binary,
+    )
+
+    errors: list[str] = []
+    warnings: list[str] = []
+    paths: dict[str, Any] = {}
+    try:
+        steam_dir = discover_steam_dir()
+        paths["steam_dir"] = str(steam_dir)
+        paths["spaceengine_dir"] = str(discover_spaceengine_dir(steam_dir))
+        paths["proton_dir"] = str(discover_proton_dir(steam_dir))
+    except FileNotFoundError as exc:
+        errors.append(str(exc))
+    deps_root = discover_deps_root()
+    paths["deps_root"] = str(deps_root) if deps_root else None
+    for bin_name in ("Xvfb", "ffmpeg", "xwininfo"):
+        try:
+            paths[bin_name] = resolve_binary(bin_name, deps_root)
+        except FileNotFoundError as exc:
+            errors.append(str(exc))
+    if args.agent == "openai":
+        if not args.model:
+            errors.append("--model is required when --agent=openai")
+        if not os.environ.get(args.api_key_env):
+            errors.append(f"Environment variable {args.api_key_env} is not set")
+    if args.max_steps < 50:
+        warnings.append(f"--max-steps={args.max_steps} is below the recommended 50+ turn budget.")
+    if args.max_tokens is not None and args.max_tokens <= 4096:
+        warnings.append(f"--max-tokens={args.max_tokens} may truncate reasoning traces; omit to use provider defaults.")
+
+    spawns = [
+        sample_spawn(
+            seed=args.seed + ep,
+            min_ly=min_ly,
+            max_ly=max_ly,
+            velocity_ly_s=init_speed,
+            fov_deg=args.init_fov,
+            difficulty=diff_name,
+        )
+        for ep in range(args.episodes)
+    ]
+    report = {
+        "dry_run": True,
+        "ok": len(errors) == 0,
+        "harness_commit": git_commit_sha(REPO_ROOT),
+        "agent": args.agent,
+        "model": args.model or args.agent,
+        "difficulty": diff_name,
+        "shell_ly": [min_ly, max_ly],
+        "episodes": args.episodes,
+        "concurrency": 1 if args.sync_xtest else args.concurrency,
+        "max_steps": args.max_steps,
+        "max_tokens": args.max_tokens,
+        "temperature": args.temperature,
+        "reasoning_effort": args.reasoning_effort,
+        "earth_view_au": args.earth_view_au,
+        "max_cost_usd": args.max_cost_usd,
+        "paths": {k: str(v) for k, v in paths.items()},
+        "sample_spawns": [{"seed": s.seed, "dist_sol_ly": round(s.dist_sol_ly, 4)} for s in spawns],
+        "warnings": warnings,
+        "errors": errors,
+    }
+    print(json.dumps(report, indent=2))
+    return 0 if report["ok"] else 1
+
+
 def cmd_run(args: argparse.Namespace) -> int:
     min_ly, max_ly, init_speed, diff_name = _resolve_difficulty(args)
-    ts = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
-    batch_dir = (
-        pathlib.Path(args.batch_dir).resolve()
-        if args.batch_dir
-        else (pathlib.Path(args.output_dir).resolve() / f"run_{ts}_{args.agent}")
-    )
-    batch_dir.mkdir(parents=True, exist_ok=True)
+    if args.dry_run:
+        return _preflight_dry_run(args, min_ly, max_ly, init_speed, diff_name)
 
     if args.agent == "openai" and not args.model:
         print("ERROR: --model is required when --agent=openai", file=sys.stderr)
         return 2
 
     model_label = args.model or args.agent
+    is_local_free = args.agent in ("scripted", "random")
+    harness_commit = git_commit_sha(REPO_ROOT)
+    config_payload = {
+        "agent": args.agent,
+        "model": model_label,
+        "base_url": args.base_url if args.agent == "openai" else None,
+        "difficulty": diff_name,
+        "shell_ly": [min_ly, max_ly],
+        "episodes": args.episodes,
+        "seed": args.seed,
+        "max_steps": args.max_steps,
+        "earth_view_au": args.earth_view_au,
+        "reasoning_effort": args.reasoning_effort,
+        "temperature": args.temperature,
+        "max_tokens": args.max_tokens,
+        "harness_commit": harness_commit,
+    }
+    run_id = make_run_id(model_label, diff_name, config_payload)
+
+    target_dir_arg = args.resume or args.batch_dir
+    batch_dir = (
+        pathlib.Path(target_dir_arg).resolve()
+        if target_dir_arg
+        else (pathlib.Path(args.output_dir).resolve() / run_id)
+    )
+    batch_dir.mkdir(parents=True, exist_ok=True)
+
+    started_at_utc = utc_now_iso()
+    manifest_path = batch_dir / "manifest.json"
+    if manifest_path.exists():
+        manifest = json.loads(manifest_path.read_text())
+        run_id = manifest.get("run_id", run_id)
+    else:
+        manifest = {
+            "run_id": run_id,
+            "created_at_utc": started_at_utc,
+            "harness_commit": harness_commit,
+            "config": config_payload,
+            "argv": sys.argv,
+        }
+        atomic_write_json(manifest_path, manifest)
+
+    observer = LiveObserver(batch_dir=batch_dir, run_id=run_id, total_trials=args.episodes)
+    observer.emit("run_started", model=model_label, difficulty=diff_name, episodes=args.episodes, max_steps=args.max_steps)
+    observer.write_status()
+
     t_batch_start = time.time()
+    interrupted = False
 
     if args.sync_xtest:
         env = SpaceEngineEnv(display=args.display, vram_mb=args.vram_mb)
@@ -583,7 +944,7 @@ def cmd_run(args: argparse.Namespace) -> int:
             results.append(summary)
             write_batch_replay(batch_dir, model=model_label)
     else:
-        results = asyncio.run(
+        results, interrupted = asyncio.run(
             _run_batch_async(
                 args=args,
                 batch_dir=batch_dir,
@@ -592,17 +953,37 @@ def cmd_run(args: argparse.Namespace) -> int:
                 init_speed=init_speed,
                 diff_name=diff_name,
                 model_label=model_label,
+                observer=observer,
             )
         )
 
-    n = max(1, len(results))
+    completed = [r for r in results if r.get("status", "completed") == "completed"]
+    infra_failed = [r for r in results if r.get("status") == "infra_error"]
+    interrupted_eps = [r for r in results if r.get("status") == "interrupted"]
+    n = max(1, len(completed))
     batch_replay = write_batch_replay(batch_dir, model=model_label)
-    progs = [r["score"].get("progress_pct", 0.0) for r in results]
-    aims = [r["score"]["aim_error_deg"] for r in results if r["score"].get("aim_error_deg") is not None]
-    earth_aus = [r["score"]["final_dist_earth_au"] for r in results if r["score"].get("final_dist_earth_au") is not None]
+    progs = [r["score"].get("progress_pct", 0.0) for r in completed if r.get("score")]
+    aims = [r["score"]["aim_error_deg"] for r in completed if r.get("score") and r["score"].get("aim_error_deg") is not None]
+    earth_aus = [r["score"]["final_dist_earth_au"] for r in completed if r.get("score") and r["score"].get("final_dist_earth_au") is not None]
+    tokens, cost_status, total_cost_usd, timing = _aggregate_tokens_and_timing(results, is_local_free=is_local_free)
+
+    resume_cmd = (
+        f"python3 se_bench.py run --agent {args.agent}"
+        + (f" --model {args.model}" if args.model else "")
+        + f" --resume {batch_dir}"
+    )
+    rescore_cmd = f"python3 se_bench.py rescore {batch_dir}"
+
     aggregate = {
+        "run_id": run_id,
+        "started_at_utc": started_at_utc,
+        "ended_at_utc": utc_now_iso(),
+        "harness_commit": harness_commit,
+        "is_rescored": False,
         "batch_dir": str(batch_dir),
         "replay_html": str(batch_replay),
+        "resume_command": resume_cmd,
+        "rescore_command": rescore_cmd,
         "mode": "sync_xtest" if args.sync_xtest else "async_multiplexed",
         "concurrency": 1 if args.sync_xtest else args.concurrency,
         "wall_seconds": round(time.time() - t_batch_start, 2),
@@ -611,28 +992,53 @@ def cmd_run(args: argparse.Namespace) -> int:
         "difficulty": diff_name,
         "shell_ly": [min_ly, max_ly],
         "max_steps": args.max_steps,
+        "max_tokens": args.max_tokens,
+        "temperature": args.temperature,
         "earth_view_au": args.earth_view_au,
+        "max_cost_usd": args.max_cost_usd,
+        "budget_cap_reached": bool(args.max_cost_usd is not None and observer.cost_usd_so_far >= args.max_cost_usd),
         "reasoning_effort": getattr(args, "reasoning_effort", None),
         "episodes": len(results),
-        "mean_start_dist_ly": round(sum(r["score"].get("start_dist_ly", 0.0) for r in results) / n, 4),
-        "mean_final_dist_ly": round(sum(r["score"].get("final_dist_ly", 0.0) for r in results) / n, 4),
+        "completed_episodes": len(completed),
+        "infra_error_episodes": len(infra_failed),
+        "interrupted_episodes": len(interrupted_eps),
+        "mean_start_dist_ly": round(sum(r["score"].get("start_dist_ly", 0.0) for r in completed) / n, 4) if completed else None,
+        "mean_final_dist_ly": round(sum(r["score"].get("final_dist_ly", 0.0) for r in completed) / n, 4) if completed else None,
         "mean_final_dist_earth_au": round(statistics.mean(earth_aus), 4) if earth_aus else None,
-        "mean_displacement_ly": round(sum(r["score"].get("displacement_ly", 0.0) for r in results) / n, 4),
+        "mean_displacement_ly": round(sum(r["score"].get("displacement_ly", 0.0) for r in completed) / n, 4) if completed else None,
         "mean_progress_pct": round(statistics.mean(progs), 2) if progs else 0.0,
         "median_progress_pct": round(statistics.median(progs), 2) if progs else 0.0,
         "mean_aim_error_deg": round(statistics.mean(aims), 2) if aims else None,
-        "early_stops": sum(1 for r in results if r["score"].get("early_stop_reason") == "earth_viewing_distance"),
-        "total_cost_usd": round(sum(r.get("estimated_cost_usd", 0.0) for r in results), 6),
+        "early_stops": sum(1 for r in completed if r["score"].get("early_stop_reason") == "earth_viewing_distance"),
+        "cost_status": cost_status,
+        "total_cost_usd": total_cost_usd,
+        "tokens": tokens,
+        "timing": timing,
         "tier_counts": {
-            "within_0_5_ly": sum(1 for r in results if r["score"].get("tiers", {}).get("within_0_5_ly")),
-            "solar_system_0_01_ly": sum(1 for r in results if r["score"].get("tiers", {}).get("solar_system_0_01_ly")),
-            "inner_solar_system_2_au": sum(1 for r in results if r["score"].get("tiers", {}).get("inner_solar_system_2_au")),
-            "earth_viewing_distance": sum(1 for r in results if r["score"].get("tiers", {}).get("earth_viewing_distance")),
+            "within_0_5_ly": sum(1 for r in completed if r["score"].get("tiers", {}).get("within_0_5_ly")),
+            "solar_system_0_01_ly": sum(1 for r in completed if r["score"].get("tiers", {}).get("solar_system_0_01_ly")),
+            "inner_solar_system_2_au": sum(1 for r in completed if r["score"].get("tiers", {}).get("inner_solar_system_2_au")),
+            "earth_viewing_distance": sum(1 for r in completed if r["score"].get("tiers", {}).get("earth_viewing_distance")),
         },
         "results": results,
     }
-    (batch_dir / "summary.json").write_text(json.dumps(aggregate, indent=2))
+    aggregate["anomalies"] = detect_anomalies(aggregate)
+    atomic_write_json(batch_dir / "summary.json", aggregate)
+    report_path = write_report_md(batch_dir, aggregate, resume_cmd=resume_cmd, rescore_cmd=rescore_cmd)
+    observer.run_finished(state="interrupted" if interrupted else "completed")
+
+    print(f"\nReport: {report_path}", flush=True)
+    print(f"Replay: {batch_replay}", flush=True)
+    print(f"Resume: {resume_cmd}", flush=True)
+    print(f"Rescore: {rescore_cmd}", flush=True)
     print(json.dumps(aggregate, indent=2))
+    return 130 if interrupted else 0
+
+
+def cmd_rescore(args: argparse.Namespace) -> int:
+    target = pathlib.Path(args.path).resolve()
+    agg = rescore_batch(target, earth_view_au=args.earth_view_au)
+    print(f"Re-scored {agg['completed_episodes']}/{agg['episodes']} episodes offline -> {target / 'report.md'}")
     return 0
 
 
@@ -706,13 +1112,18 @@ def main() -> int:
     pr.add_argument("--model", default="", help="Vision model ID (for --agent openai)")
     pr.add_argument("--base-url", default="https://api.openai.com/v1", help="OpenAI-compatible base URL")
     pr.add_argument("--api-key-env", default="OPENAI_API_KEY", help="Env var holding API key")
-    pr.add_argument("--temperature", type=float, default=0.2)
-    pr.add_argument("--max-tokens", type=int, default=16384)
+    pr.add_argument("--temperature", type=float, default=None, help="Optional sampling temperature (omitted by default for reasoning models)")
+    pr.add_argument("--max-tokens", type=int, default=None, help="Optional output token cap (omitted by default so provider ceilings apply)")
     pr.add_argument("--reasoning-effort", choices=["low", "medium", "high", "max", "none"], default="high")
     pr.add_argument("--image-detail", choices=["high", "low", "auto"], default="high")
     pr.add_argument("--episodes", type=int, default=5)
     pr.add_argument("--concurrency", type=int, default=5, help="Concurrent async episodes multiplexed on 1 SpaceEngine (default: 5)")
     pr.add_argument("--batch-dir", default="", help="Optional fixed output directory for resumable runs")
+    pr.add_argument("--resume", default="", help="Resume an existing run directory (skips completed episodes, retries interrupted/infra_error)")
+    pr.add_argument("--retry-failed", action="store_true", help="Retry previous interrupted or infra_error episodes when resuming")
+    pr.add_argument("--dry-run", action="store_true", help="Validate environment, credentials, and spawns without booting SpaceEngine or calling LLMs")
+    pr.add_argument("--max-cost-usd", type=float, default=None, help="Optional suite spend guardrail in USD")
+    pr.add_argument("--stuck-threshold", type=int, default=10, help="Stop an episode after N consecutive identical failing steps (0 disables)")
     pr.add_argument("--start-episode", type=int, default=0)
     pr.add_argument("--end-episode", type=int, default=None)
     pr.add_argument("--overwrite", action="store_true")
@@ -731,6 +1142,11 @@ def main() -> int:
     pr.add_argument("--init-speed", type=float, default=None)
     pr.add_argument("--init-fov", type=float, default=45.0)
     pr.set_defaults(func=cmd_run)
+
+    prs = sub.add_parser("rescore", help="Re-score a saved batch directory offline with zero LLM API calls")
+    prs.add_argument("path", help="Saved batch run directory containing ep_* subdirectories")
+    prs.add_argument("--earth-view-au", type=float, default=None, help="Optional override for Earth viewing-distance threshold (AU)")
+    prs.set_defaults(func=cmd_rescore)
 
     pp = sub.add_parser("panorama", help="Capture 6 directional 1080p frames from a seeded spawn point")
     pp.add_argument("--seed", type=int, default=42)
