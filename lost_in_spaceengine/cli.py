@@ -23,10 +23,12 @@ from .agents import BaseAgent, InfraError, OpenAIVisionAgent, RandomBaselineAgen
 from .coords import (
     DIFFICULTY_PRESETS,
     EARTH_VIEW_AU_DEFAULT,
+    GOAL_TIERS,
     CameraPose,
     SpawnSpec,
     apply_pose_action,
     dist_earth_au,
+    dist_sol_au,
     dist_sol_ly,
     sample_spawn,
     score_episode,
@@ -83,6 +85,9 @@ def _make_agent(args: argparse.Namespace, ep_seed: int) -> BaseAgent:
             max_tokens=args.max_tokens,
             reasoning_effort=args.reasoning_effort,
             image_detail=args.image_detail,
+            image_format=getattr(args, "image_format", "jpeg"),
+            jpeg_quality=getattr(args, "jpeg_quality", 92),
+            timeout_s=getattr(args, "timeout_s", 75),
         )
     raise ValueError(f"Unknown agent: {args.agent}")
 
@@ -245,6 +250,7 @@ async def run_episode_multiplexed(
     model_name: str,
     boot_s: float,
     earth_view_au: float = EARTH_VIEW_AU_DEFAULT,
+    goal_tier: str = "inner_solar_system",
     on_episode_complete=None,
     trial_index: int = 0,
     observer: Optional[LiveObserver] = None,
@@ -389,8 +395,16 @@ async def run_episode_multiplexed(
                 needs_render = False
 
             post_sol_ly = dist_sol_ly(pose.abs_pos)
+            post_sol_au = dist_sol_au(pose.abs_pos)
             post_earth_au = dist_earth_au(pose.abs_pos)
-            reached_earth = earth_view_au > 0 and post_earth_au <= earth_view_au
+            reached_goal_reason: Optional[str] = None
+            if goal_tier == "earth" and earth_view_au > 0 and post_earth_au <= earth_view_au:
+                reached_goal_reason = "earth_viewing_distance"
+            elif goal_tier == "inner_solar_system" and post_sol_au <= 2.0:
+                reached_goal_reason = "inner_solar_system_2_au"
+            elif goal_tier == "solar_system" and post_sol_ly <= 0.01:
+                reached_goal_reason = "solar_system_0_01_ly"
+            reached_earth = reached_goal_reason is not None
 
             clean_action = {k: v for k, v in action.items() if not k.startswith("_")}
             step_cost = float((action.get("_usage") or {}).get("estimated_cost") or 0.0)
@@ -418,7 +432,7 @@ async def run_episode_multiplexed(
             if "_reasoning_chars" in action:
                 record["reasoning_chars"] = action["_reasoning_chars"]
             if reached_earth:
-                record["early_stop"] = "earth_viewing_distance"
+                record["early_stop"] = reached_goal_reason
             history.append(record)
             with open(actions_jsonl, "a", encoding="utf-8") as jf:
                 jf.write(json.dumps(record) + "\n")
@@ -452,10 +466,10 @@ async def run_episode_multiplexed(
             )
 
             if reached_earth:
-                early_stop_reason = "earth_viewing_distance"
+                early_stop_reason = reached_goal_reason
                 print(
-                    f"  [seed={spawn.seed}] EARLY STOP: within Earth viewing distance "
-                    f"({post_earth_au:.5f} AU <= {earth_view_au} AU) at step {step + 1}!",
+                    f"  [seed={spawn.seed}] EARLY STOP ({reached_goal_reason}): "
+                    f"sol={post_sol_au:.3f} AU, earth={post_earth_au:.5f} AU at step {step + 1}!",
                     flush=True,
                 )
                 break
@@ -635,6 +649,7 @@ async def _run_batch_async(
                 model_name=model_label,
                 boot_s=boot_s,
                 earth_view_au=args.earth_view_au,
+                goal_tier=getattr(args, "goal_tier", "inner_solar_system"),
                 on_episode_complete=_refresh_batch_replay,
                 trial_index=ep,
                 observer=observer,
@@ -1135,6 +1150,10 @@ def main() -> int:
     pr.add_argument("--max-tokens", type=int, default=None, help="Optional output token cap (omitted by default so provider ceilings apply)")
     pr.add_argument("--reasoning-effort", choices=["low", "medium", "high", "max", "none"], default="high")
     pr.add_argument("--image-detail", choices=["high", "low", "auto"], default="high")
+    pr.add_argument("--image-format", choices=["jpeg", "png"], default="jpeg", help="API upload image format (default: jpeg q=92 for fast uploads)")
+    pr.add_argument("--jpeg-quality", type=int, default=92, help="JPEG quality when --image-format=jpeg (default: 92)")
+    pr.add_argument("--timeout-s", type=int, default=75, help="Per-attempt HTTP timeout in seconds (default: 75)")
+    pr.add_argument("--goal-tier", choices=list(GOAL_TIERS), default="inner_solar_system", help="Automatic early-stop goal zone (default: inner_solar_system <= 2 AU; use earth for <= 0.05 AU)")
     pr.add_argument("--episodes", type=int, default=5)
     pr.add_argument("--concurrency", type=int, default=5, help="Concurrent async episodes multiplexed on 1 SpaceEngine (default: 5)")
     pr.add_argument("--batch-dir", default="", help="Optional fixed output directory for resumable runs")

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import io
 import json
 import os
 import pathlib
@@ -12,29 +13,31 @@ import re
 import time
 from typing import Any
 
+from PIL import Image
 import requests
 
 SYSTEM_PROMPT = """You are playing the "Lost in SpaceEngine" celestial navigation benchmark.
 
 TASK:
-You have been teleported to an unknown point several light-years from Earth (the Solar System) in SpaceEngine, facing a random direction, with ALL HUD labels, search boxes, orbits, and constellation overlays disabled.
-Your goal is to navigate back to **Earth** (within viewing distance of Earth in the inner Solar System) purely by reading the 1920x1080 starfield:
+You have been teleported to an unknown point in SpaceEngine, facing a random direction, with ALL HUD labels, search boxes, orbits, and constellation overlays disabled.
+Your goal is to navigate back to **the Solar System / Earth** purely by reading the 1920x1080 sky:
 - Bright nearby stars and constellations (Sirius, Alpha Centauri, Procyon, Orion / Betelgeuse / Rigel, Cassiopeia, Big Dipper, Vega, Altair, Arcturus, Southern Cross, etc.)
-- The Milky Way galactic plane, dust lanes, Magellanic Clouds, and Andromeda
-- Parallax shifts of nearby stars as you fly sideways (the Sun is a G2V yellow-white star; from 3 to 10 ly away it appears around magnitude +0.5 to +2.5 and sits roughly opposite your displacement from Sol; once you close inside ~0.01 ly / 600 AU, the inner planets become visible as you zoom in and approach Sol -> Earth at ~1 AU).
-- The episode ends automatically as a SUCCESS as soon as you fly within viewing distance of Earth (or when you call declare_found, or hit the step limit).
+- The Milky Way galactic plane, dust lanes, Magellanic Clouds, Andromeda, and galaxy clusters (at multi-kly / Mly scales)
+- Parallax shifts of nearby stars as you fly sideways (the Sun is a G2V yellow-white star; once inside the Solar System, inner planets become visible as you approach Sol -> Earth at ~1 AU).
+- The episode ends automatically as a SUCCESS as soon as you reach the configured goal zone (or when you call declare_found, or hit the step limit).
 
 AVAILABLE ACTIONS (reply with ONE valid JSON object only, no markdown fences):
 1. {"action": "look", "yaw_deg": <float -180..180>, "pitch_deg": <float -90..90>, "roll_deg": <float -180..180>, "thought": "<short note>"}
    (yaw > 0 turns right, pitch > 0 pitches up, roll > 0 rolls clockwise)
-2. {"action": "fly", "direction": "forward|back|left|right|up|down", "duration_s": <float 0.1..6.0>, "thought": "<short note>"}
-   (flies at your current speed in ly/s; exact distance = duration_s * current_speed_ly_s)
-3. {"action": "set_speed", "ly_per_sec": <float 1e-10..10.0>, "thought": "<short note>"}
-   (0.5-2.0 ly/s for interstellar hops; 0.01-0.1 ly/s approaching a candidate star; 1e-5 to 1e-4 ly/s ~ 0.6-6 AU/s inside the Solar System; 1e-8 to 1e-6 ly/s ~ 0.0006-0.06 AU/s for final Earth approach)
-4. {"action": "set_fov", "fov_deg": <float 0.5..110.0>, "thought": "<short note>"}
-   (45 deg default; 80-100 deg for wide constellation recognition; 2-15 deg to inspect candidate stars and inner planets)
-5. {"action": "declare_found", "reasoning": "<why you believe you are at Earth / Solar System>"}
+2. {"action": "fly", "direction": "forward|back|left|right|up|down", "distance": <float>, "unit": "au|ly|kly|mly", "thought": "<short note>"}
+   (exact multi-scale translation in AU, ly, kly, or Mly — no speed throttling needed! Legacy duration_s also supported)
+3. {"action": "set_fov", "fov_deg": <float 0.5..110.0>, "thought": "<short note>"}
+   (45 deg default; 80-100 deg for wide constellation/galaxy recognition; 2-15 deg to inspect candidate stars and inner planets)
+4. {"action": "declare_found", "reasoning": "<why you believe you are at Earth / Solar System>"}
    (manually ends the episode and scores your final distance to Earth and Sol)
+
+COMPOUND TURNS (recommended for speed — chain up to 4 sub-actions in one turn before the next screenshot):
+{"actions": [{"action": "look", "yaw_deg": 25.0, "pitch_deg": -5.0}, {"action": "fly", "direction": "forward", "distance": 4.5, "unit": "ly"}, {"action": "set_fov", "fov_deg": 15.0}], "thought": "<short note>"}
 
 Reply with strictly valid JSON."""
 
@@ -106,8 +109,10 @@ class OpenAIVisionAgent(BaseAgent):
         max_tokens: int | None = None,
         reasoning_effort: str | None = "high",
         image_detail: str = "high",
-        timeout_s: int = 180,
-        max_retries: int = 4,
+        image_format: str = "jpeg",
+        jpeg_quality: int = 92,
+        timeout_s: int = 75,
+        max_retries: int = 3,
     ) -> None:
         self.model = model
         self.base_url = base_url.rstrip("/")
@@ -116,11 +121,17 @@ class OpenAIVisionAgent(BaseAgent):
         self.max_tokens = max_tokens
         self.reasoning_effort = reasoning_effort
         self.image_detail = image_detail
+        self.image_format = image_format
+        self.jpeg_quality = jpeg_quality
         self.timeout_s = timeout_s
         self.max_retries = max_retries
 
-    def _encode_png(self, path: pathlib.Path) -> str:
-        return base64.b64encode(path.read_bytes()).decode("ascii")
+    def _encode_image(self, path: pathlib.Path) -> tuple[str, str]:
+        if self.image_format == "jpeg":
+            buf = io.BytesIO()
+            Image.open(path).convert("RGB").save(buf, format="JPEG", quality=self.jpeg_quality, optimize=True)
+            return "image/jpeg", base64.b64encode(buf.getvalue()).decode("ascii")
+        return "image/png", base64.b64encode(path.read_bytes()).decode("ascii")
 
     def _extract_json(self, text: str) -> dict[str, Any]:
         cleaned = text.strip()
@@ -167,7 +178,7 @@ class OpenAIVisionAgent(BaseAgent):
             f"Recent actions:\n{hist_text}\n\n"
             "Inspect the attached 1920x1080 SpaceEngine frame. Think concisely and output your single JSON action."
         )
-        b64 = self._encode_png(image_path)
+        mime, b64 = self._encode_image(image_path)
         payload: dict[str, Any] = {
             "model": self.model,
             "messages": [
@@ -178,7 +189,7 @@ class OpenAIVisionAgent(BaseAgent):
                         {"type": "text", "text": user_text},
                         {
                             "type": "image_url",
-                            "image_url": {"url": f"data:image/png;base64,{b64}", "detail": self.image_detail},
+                            "image_url": {"url": f"data:{mime};base64,{b64}", "detail": self.image_detail},
                         },
                     ],
                 },

@@ -29,8 +29,21 @@ EARTH_VIEW_AU_DEFAULT: float = 0.05  # ~7.5 million km (~20x lunar distance); Ea
 DIFFICULTY_PRESETS: dict[str, dict[str, float]] = {
     "easy": {"min_ly": 0.5, "max_ly": 2.0, "init_speed": 0.25},
     "medium": {"min_ly": 3.0, "max_ly": 8.0, "init_speed": 0.5},
-    "hard": {"min_ly": 10.0, "max_ly": 25.0, "init_speed": 1.5},
+    "hard": {"min_ly": 15.0, "max_ly": 30.0, "init_speed": 2.0},
+    "local_bubble": {"min_ly": 70.0, "max_ly": 110.0, "init_speed": 10.0},
+    "galactic": {"min_ly": 15000.0, "max_ly": 35000.0, "init_speed": 5000.0},
+    "intergalactic": {"min_ly": 500_000_000.0, "max_ly": 700_000_000.0, "init_speed": 100_000_000.0},
 }
+
+UNIT_TO_LY: dict[str, float] = {
+    "au": 1.0 / AU_PER_LY,
+    "ly": 1.0,
+    "pc": LY_PER_PC,
+    "kly": 1_000.0,
+    "mly": 1_000_000.0,
+}
+
+GOAL_TIERS = ("earth", "inner_solar_system", "solar_system", "none")
 
 
 @dataclasses.dataclass(frozen=True)
@@ -206,11 +219,11 @@ _LOCAL_FLY_DIRS: dict[str, tuple[float, float, float]] = {
 }
 
 
-def apply_fly(pose: CameraPose, direction: str, duration_s: float) -> tuple[CameraPose, float]:
+def apply_fly_distance(pose: CameraPose, direction: str, dist_ly: float) -> tuple[CameraPose, float]:
     local_dir = _LOCAL_FLY_DIRS.get(direction)
     if local_dir is None:
         raise ValueError(f"Invalid fly direction: {direction!r}")
-    dist_ly = duration_s * pose.velocity_ly_s
+    dist_ly = max(1e-12, min(1e9, float(dist_ly)))
     wx, wy, wz = quat_rotate(pose.orientation, local_dir)
     dx, dy, dz = ly_to_pos(wx * dist_ly, wy * dist_ly, wz * dist_ly)
     new_pos = (pose.abs_pos[0] + dx, pose.abs_pos[1] + dy, pose.abs_pos[2] + dz)
@@ -225,11 +238,11 @@ def apply_fly(pose: CameraPose, direction: str, duration_s: float) -> tuple[Came
     )
 
 
-def apply_pose_action(pose: CameraPose, action: dict) -> tuple[CameraPose, dict, bool]:
-    """Apply an agent action analytically to `pose`.
+def apply_fly(pose: CameraPose, direction: str, duration_s: float) -> tuple[CameraPose, float]:
+    return apply_fly_distance(pose, direction, duration_s * pose.velocity_ly_s)
 
-    Returns `(new_pose, exec_result, needs_rerender)`.
-    """
+
+def _apply_single_pose_action(pose: CameraPose, action: dict) -> tuple[CameraPose, dict, bool]:
     if isinstance(action.get("action"), dict):
         action = action["action"]
     kind = str(action.get("action", "")).strip().lower()
@@ -245,19 +258,43 @@ def apply_pose_action(pose: CameraPose, action: dict) -> tuple[CameraPose, dict,
 
     if kind == "fly":
         direction = str(action.get("direction", "forward")).strip().lower()
-        duration = max(0.05, min(8.0, float(action.get("duration_s", 1.0))))
-        new_pose, dist_ly = apply_fly(pose, direction, duration)
-        result.update(
-            {
-                "direction": direction,
-                "duration_s": duration,
-                "approx_distance_ly": round(dist_ly, 9),
-            }
-        )
+        dist_ly: Optional[float] = None
+        if action.get("distance") is not None:
+            unit = str(action.get("unit", "ly")).strip().lower()
+            if unit not in UNIT_TO_LY:
+                raise ValueError(f"Unsupported fly unit {unit!r}; expected one of {list(UNIT_TO_LY)}")
+            dist_ly = float(action["distance"]) * UNIT_TO_LY[unit]
+            result.update({"distance": float(action["distance"]), "unit": unit})
+        elif action.get("distance_au") is not None:
+            dist_ly = float(action["distance_au"]) * UNIT_TO_LY["au"]
+            result.update({"distance": float(action["distance_au"]), "unit": "au"})
+        elif action.get("distance_ly") is not None:
+            dist_ly = float(action["distance_ly"])
+            result.update({"distance": float(action["distance_ly"]), "unit": "ly"})
+        elif action.get("distance_kly") is not None:
+            dist_ly = float(action["distance_kly"]) * 1_000.0
+            result.update({"distance": float(action["distance_kly"]), "unit": "kly"})
+        elif action.get("distance_mly") is not None:
+            dist_ly = float(action["distance_mly"]) * 1_000_000.0
+            result.update({"distance": float(action["distance_mly"]), "unit": "mly"})
+
+        if dist_ly is not None:
+            new_pose, actual_ly = apply_fly_distance(pose, direction, dist_ly)
+            result.update({"direction": direction, "approx_distance_ly": round(actual_ly, 9)})
+        else:
+            duration = max(0.05, min(8.0, float(action.get("duration_s", 1.0))))
+            new_pose, actual_ly = apply_fly(pose, direction, duration)
+            result.update(
+                {
+                    "direction": direction,
+                    "duration_s": duration,
+                    "approx_distance_ly": round(actual_ly, 9),
+                }
+            )
         return new_pose, result, True
 
     if kind == "set_speed":
-        clamped = max(1e-10, min(10.0, float(action.get("ly_per_sec", 0.5))))
+        clamped = max(1e-10, min(1e9, float(action.get("ly_per_sec", 0.5))))
         new_pose = CameraPose(
             abs_pos=pose.abs_pos,
             orientation=pose.orientation,
@@ -265,7 +302,6 @@ def apply_pose_action(pose: CameraPose, action: dict) -> tuple[CameraPose, dict,
             fov_deg=pose.fov_deg,
         )
         result["ly_per_sec"] = clamped
-        # Speed change does not alter the rendered sky; skip redundant GPU render on next step!
         return new_pose, result, False
 
     if kind == "set_fov":
@@ -290,6 +326,35 @@ def apply_pose_action(pose: CameraPose, action: dict) -> tuple[CameraPose, dict,
         return pose, result, False
 
     raise ValueError(f"Unknown action type: {kind!r}")
+
+
+def apply_pose_action(pose: CameraPose, action: dict) -> tuple[CameraPose, dict, bool]:
+    """Apply a single action or compound `{"actions": [...]}` sequence (up to 4 sub-actions) to `pose`.
+
+    Returns `(new_pose, exec_result, needs_rerender)`.
+    """
+    if isinstance(action.get("actions"), list):
+        sub_actions = action["actions"][:4]
+        if not sub_actions:
+            raise ValueError("Empty compound 'actions' list")
+        cur = pose
+        sub_results = []
+        any_render = False
+        terminal = False
+        for sub in sub_actions:
+            if not isinstance(sub, dict):
+                raise ValueError(f"Compound sub-action must be a JSON object, got {type(sub).__name__}")
+            cur, res, nr = _apply_single_pose_action(cur, sub)
+            sub_results.append(res)
+            any_render = any_render or nr
+            if res.get("terminal"):
+                terminal = True
+                break
+        out: dict = {"action": "compound", "status": "ok", "steps": sub_results}
+        if terminal:
+            out["terminal"] = True
+        return cur, out, any_render
+    return _apply_single_pose_action(pose, action)
 
 
 def random_unit_quaternion(rng: random.Random) -> tuple[float, float, float, float]:
