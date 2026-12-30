@@ -130,6 +130,26 @@ WATCH_HTML = """<!doctype html>
 </main>
 <script>
 const fmtNum = (v, d=3) => (v === null || v === undefined) ? '—' : Number(v).toFixed(d);
+const esc = s => String(s || '').replace(/[&<>]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]));
+const cardMap = new Map();
+
+function ensureCard(epId) {
+  if (cardMap.has(epId)) return cardMap.get(epId);
+  const el = document.createElement('div');
+  el.className = 'card';
+  el.innerHTML =
+    `<div class="card-head"><b class="ep-id"></b><span class="badge ep-status"></span></div>` +
+    `<div class="frame-wrap"><span class="placeholder" style="color:#667">Waiting for first frame…</span><img class="ep-img" style="display:none" alt=""></div>` +
+    `<div class="card-body">` +
+      `<div class="meta-row ep-meta1"></div>` +
+      `<div class="meta-row ep-meta2"></div>` +
+      `<div class="thought ep-thought"></div>` +
+    `</div>`;
+  document.getElementById('epGrid').appendChild(el);
+  cardMap.set(epId, el);
+  return el;
+}
+
 async function refresh() {
   try {
     const r = await fetch('/api/state', { cache: 'no-store' });
@@ -141,7 +161,7 @@ async function refresh() {
     sb.textContent = st;
     sb.className = 'badge ' + st;
     document.getElementById('topStats').innerHTML =
-      `<span>Run: <b>${live.run_id || '—'}</b></span>` +
+      `<span>Run: <b>${esc(live.run_id || '—')}</b></span>` +
       `<span>Done: <b>${c.completed ?? 0}/${c.total ?? data.episodes.length}</b></span>` +
       `<span>In-flight: <b>${c.in_flight ?? 0}</b></span>` +
       `<span>Infra err: <b>${c.infra_error ?? 0}</b></span>` +
@@ -149,26 +169,40 @@ async function refresh() {
       `<span>Elapsed: <b>${fmtNum((live.elapsed_seconds ?? 0)/60, 1)}m</b></span>` +
       `<span>ETA: <b>${live.eta_seconds ? fmtNum(live.eta_seconds/60, 1)+'m' : '—'}</b></span>`;
 
-    const grid = document.getElementById('epGrid');
-    const ts = Date.now();
-    grid.innerHTML = (data.episodes || []).map(ep => {
-      const img = ep.latest_frame ? `<img src="/frames/${ep.latest_frame}?t=${ts}" alt="${ep.id}">` : '<span style="color:#667">Waiting for first frame…</span>';
-      const esc = s => String(s || '').replace(/[&<>]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]));
-      return `<div class="card">
-        <div class="card-head"><b>${esc(ep.id)}</b><span class="badge ${esc(ep.status)}">${esc(ep.early_stop || ep.status)}</span></div>
-        <div class="frame-wrap">${img}</div>
-        <div class="card-body">
-          <div class="meta-row"><span>Step: <b>${ep.step_count}</b></span><span>Action: <b>${esc(ep.last_action || '—')}</b></span><span>Lat: <b>${ep.latency_s != null ? fmtNum(ep.latency_s,1)+'s' : '—'}</b></span></div>
-          <div class="meta-row"><span>Sol: <b>${ep.dist_sol_ly != null ? fmtNum(ep.dist_sol_ly,4)+' ly' : '—'}</b></span><span>Earth: <b>${ep.dist_earth_au != null ? fmtNum(ep.dist_earth_au,1)+' AU' : '—'}</b></span><span>Prog: <b>${ep.progress_pct != null ? fmtNum(ep.progress_pct,1)+'%' : '—'}</b></span></div>
-          <div class="thought">${esc(ep.last_thought || 'Awaiting model response…')}</div>
-        </div>
-      </div>`;
-    }).join('');
+    for (const ep of (data.episodes || [])) {
+      const card = ensureCard(ep.id);
+      card.querySelector('.ep-id').textContent = ep.id;
+      const badge = card.querySelector('.ep-status');
+      badge.textContent = ep.early_stop || ep.status;
+      badge.className = 'badge ep-status ' + (ep.status || '');
+      card.querySelector('.ep-meta1').innerHTML =
+        `<span>Step: <b>${ep.step_count}</b></span><span>Action: <b>${esc(ep.last_action || '—')}</b></span><span>Lat: <b>${ep.latency_s != null ? fmtNum(ep.latency_s,1)+'s' : '—'}</b></span>`;
+      card.querySelector('.ep-meta2').innerHTML =
+        `<span>Sol: <b>${ep.dist_sol_ly != null ? fmtNum(ep.dist_sol_ly,4)+' ly' : '—'}</b></span><span>Earth: <b>${ep.dist_earth_au != null ? fmtNum(ep.dist_earth_au,1)+' AU' : '—'}</b></span><span>Prog: <b>${ep.progress_pct != null ? fmtNum(ep.progress_pct,1)+'%' : '—'}</b></span>`;
+      card.querySelector('.ep-thought').textContent = ep.last_thought || 'Awaiting model response…';
+
+      if (ep.latest_frame) {
+        const img = card.querySelector('.ep-img');
+        if (img.dataset.frame !== ep.latest_frame) {
+          img.dataset.frame = ep.latest_frame;
+          const nextUrl = `/frames/${ep.latest_frame}`;
+          const pre = new Image();
+          pre.onload = () => {
+            img.src = nextUrl;
+            img.alt = ep.id;
+            img.style.display = 'block';
+            const ph = card.querySelector('.placeholder');
+            if (ph) ph.style.display = 'none';
+          };
+          pre.src = nextUrl;
+        }
+      }
+    }
 
     const evList = document.getElementById('evList');
     evList.innerHTML = (data.events || []).map(ev => {
       const t = (ev.timestamp_utc || '').slice(11, 19);
-      return `<div>[${t}] <b>${ev.event}</b> seed=${ev.seed ?? '—'} step=${ev.step_index ?? '—'} action=${ev.action ?? '—'} sol=${ev.dist_sol_ly ?? '—'} cost=$${fmtNum(ev.cost_usd_so_far ?? 0, 4)}</div>`;
+      return `<div>[${t}] <b>${esc(ev.event)}</b> seed=${ev.seed ?? '—'} step=${ev.step_index ?? '—'} action=${esc(ev.action ?? '—')} sol=${ev.dist_sol_ly ?? '—'} cost=$${fmtNum(ev.cost_usd_so_far ?? 0, 4)}</div>`;
     }).join('');
   } catch (e) {}
 }
