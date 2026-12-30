@@ -1,6 +1,6 @@
 {
   "benchmark": "Lost in SpaceEngine",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "difficulty": "medium",
   "shell_ly": [
     3.0,
@@ -40,7 +40,7 @@
         "solar_system_0_01_ly": 4,
         "inner_solar_system_2_au": 0
       },
-      "total_cost_usd": 0.03191,
+      "total_cost_usd": 3.132,
       "per_seed": [
         {
           "seed": 100,
@@ -107,7 +107,19 @@
             "inner_solar_system_2_au": false
           }
         }
-      ]
+      ],
+      "gateway_measured_cost_usd": 0.03191,
+      "tokens": {
+        "input_uncached": 282580,
+        "input_cached_read": 0,
+        "output_visible": 4687,
+        "output_reasoning": 17096,
+        "total": 304363
+      },
+      "cost_status": "official_vendor",
+      "pricing_source": "OpenAI API standard pricing (<=272k context)",
+      "pricing_as_of": "2026-12-30",
+      "official_vendor_cost_usd": 3.132
     },
     {
       "label": "gpt-6.2-sol (high, 5x15)",
@@ -135,7 +147,7 @@
         "solar_system_0_01_ly": 0,
         "inner_solar_system_2_au": 0
       },
-      "total_cost_usd": 0.00029,
+      "total_cost_usd": 1.3135,
       "per_seed": [
         {
           "seed": 100,
@@ -202,7 +214,19 @@
             "inner_solar_system_2_au": false
           }
         }
-      ]
+      ],
+      "gateway_measured_cost_usd": 0.00029,
+      "tokens": {
+        "input_uncached": 277552,
+        "input_cached_read": 0,
+        "output_visible": 3823,
+        "output_reasoning": 72018,
+        "total": 353393
+      },
+      "cost_status": "official_vendor",
+      "pricing_source": "OpenAI API standard pricing (<=272k context)",
+      "pricing_as_of": "2026-12-30",
+      "official_vendor_cost_usd": 1.3135
     },
     {
       "label": "deepseek-v4.1-flash-1214 (high, 5x15 subset)",
@@ -230,7 +254,7 @@
         "solar_system_0_01_ly": 0,
         "inner_solar_system_2_au": 0
       },
-      "total_cost_usd": 0.06374,
+      "total_cost_usd": 0.5004,
       "per_seed": [
         {
           "seed": 100,
@@ -297,7 +321,19 @@
             "inner_solar_system_2_au": false
           }
         }
-      ]
+      ],
+      "gateway_measured_cost_usd": 0.06374,
+      "tokens": {
+        "input_uncached": 108702,
+        "input_cached_read": 47775,
+        "output_visible": 4583,
+        "output_reasoning": 385016,
+        "total": 546076
+      },
+      "cost_status": "official_vendor",
+      "pricing_source": "DeepSeek API standard peak pricing",
+      "pricing_as_of": "2026-12-30",
+      "official_vendor_cost_usd": 0.5004
     },
     {
       "label": "random-baseline (5x15)",
@@ -392,7 +428,9 @@
             "inner_solar_system_2_au": false
           }
         }
-      ]
+      ],
+      "cost_status": "local_free",
+      "official_vendor_cost_usd": 0.0
     }
   ],
   "extended_runs": [
@@ -427,7 +465,7 @@
         "solar_system_0_01_ly": 0,
         "inner_solar_system_2_au": 0
       },
-      "total_cost_usd": 0.11861,
+      "total_cost_usd": 0.9298,
       "per_seed": [
         {
           "seed": 100,
@@ -559,7 +597,19 @@
             "inner_solar_system_2_au": false
           }
         }
-      ]
+      ],
+      "gateway_measured_cost_usd": 0.11861,
+      "tokens": {
+        "input_uncached": 218663,
+        "input_cached_read": 95550,
+        "output_visible": 9274,
+        "output_reasoning": 710421,
+        "total": 1033908
+      },
+      "cost_status": "official_vendor",
+      "pricing_source": "DeepSeek API standard peak pricing",
+      "pricing_as_of": "2026-12-30",
+      "official_vendor_cost_usd": 0.9298
     },
     {
       "label": "deepseek-v4.1-flash-1214 (high, 5x30)",
@@ -587,7 +637,7 @@
         "solar_system_0_01_ly": 0,
         "inner_solar_system_2_au": 0
       },
-      "total_cost_usd": 0.09345,
+      "total_cost_usd": 0.7443,
       "per_seed": [
         {
           "seed": 100,
@@ -654,7 +704,19 @@
             "inner_solar_system_2_au": false
           }
         }
-      ]
+      ],
+      "gateway_measured_cost_usd": 0.09345,
+      "tokens": {
+        "input_uncached": 365791,
+        "input_cached_read": 52929,
+        "output_visible": 11781,
+        "output_reasoning": 516730,
+        "total": 947231
+      },
+      "cost_status": "official_vendor",
+      "pricing_source": "DeepSeek API standard peak pricing",
+      "pricing_as_of": "2026-12-30",
+      "official_vendor_cost_usd": 0.7443
     }
   ],
   "entries_v02_5seed_50step": [
@@ -703,8 +765,8 @@
         "inner_solar_system_2_au": 0,
         "earth_viewing_distance": 0
       },
-      "cost_status": "estimated",
-      "total_cost_usd": 0.102435,
+      "cost_status": "official_vendor",
+      "total_cost_usd": 0.2523,
       "anomalies": [
         "transient_infra_error_steps:4/250"
       ],
@@ -790,7 +852,11 @@
             "earth_viewing_distance": false
           }
         }
-      ]
+      ],
+      "gateway_measured_cost_usd": 0.102435,
+      "pricing_source": "Google AI Studio / Gemini API paid-tier standard pricing (free tier also available)",
+      "pricing_as_of": "2026-12-30",
+      "official_vendor_cost_usd": 0.2523
     },
     {
       "label": "claude-haiku-5.5 (high, 5x50)",
@@ -837,8 +903,8 @@
         "inner_solar_system_2_au": 0,
         "earth_viewing_distance": 0
       },
-      "cost_status": "estimated",
-      "total_cost_usd": 0.068432,
+      "cost_status": "official_vendor",
+      "total_cost_usd": 0.1415,
       "anomalies": [
         "transient_infra_error_steps:13/250"
       ],
@@ -924,7 +990,11 @@
             "earth_viewing_distance": false
           }
         }
-      ]
+      ],
+      "gateway_measured_cost_usd": 0.068432,
+      "pricing_source": "Anthropic API standard pricing (<=100k context)",
+      "pricing_as_of": "2026-12-30",
+      "official_vendor_cost_usd": 0.1415
     },
     {
       "label": "qwen-4-35b-a3b (high, 5x50)",
@@ -972,8 +1042,8 @@
         "inner_solar_system_2_au": 0,
         "earth_viewing_distance": 0
       },
-      "cost_status": "estimated",
-      "total_cost_usd": 0.050647,
+      "cost_status": "official_vendor",
+      "total_cost_usd": 0.1417,
       "anomalies": [
         "transient_infra_error_steps:5/250"
       ],
@@ -1059,7 +1129,11 @@
             "earth_viewing_distance": false
           }
         }
-      ]
+      ],
+      "gateway_measured_cost_usd": 0.050647,
+      "pricing_source": "Alibaba Cloud Model Studio official API pricing",
+      "pricing_as_of": "2026-12-30",
+      "official_vendor_cost_usd": 0.1417
     },
     {
       "label": "mistral-5-flash (high, 5x50, budget-capped)",
@@ -1107,8 +1181,8 @@
         "inner_solar_system_2_au": 0,
         "earth_viewing_distance": 0
       },
-      "cost_status": "estimated",
-      "total_cost_usd": 0.142391,
+      "cost_status": "official_vendor",
+      "total_cost_usd": 0.4607,
       "anomalies": [
         "length_truncation:18/181",
         "budget_cap_stopped_at_181_of_250_steps",
@@ -1196,7 +1270,12 @@
             "earth_viewing_distance": false
           }
         }
-      ]
+      ],
+      "gateway_measured_cost_usd": 0.142391,
+      "pricing_source": "Mistral AI official API pricing",
+      "pricing_as_of": "2026-12-30",
+      "official_vendor_cost_usd": 0.4607
     }
-  ]
+  ],
+  "pricing_policy": "Official vendor standard-tier API list prices (as of 2026-12-30) computed from recorded token counts; raw gateway spend preserved in gateway_measured_cost_usd."
 }

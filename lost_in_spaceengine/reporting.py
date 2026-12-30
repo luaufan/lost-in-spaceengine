@@ -309,6 +309,35 @@ def summarize_history_metrics(history: list[dict[str, Any]], is_local_free: bool
     }
 
 
+def load_vendor_pricing(repo_root: pathlib.Path) -> dict[str, Any]:
+    path = repo_root / "config" / "vendor_pricing.json"
+    if not path.exists():
+        return {}
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def compute_official_vendor_cost(model: str, tokens: dict[str, Any], repo_root: pathlib.Path) -> tuple[Optional[float], Optional[str], Optional[str]]:
+    """Convert recorded token counts to official vendor list price per token (USD)."""
+    pricing_doc = load_vendor_pricing(repo_root)
+    entry = (pricing_doc.get("models") or {}).get(model)
+    if not entry:
+        return None, None, None
+    in_unc = int(tokens.get("input_uncached") or 0)
+    in_cached = int(tokens.get("input_cached_read") or 0)
+    out_vis = int(tokens.get("output_visible") or 0)
+    out_rea = int(tokens.get("output_reasoning") or 0)
+    out_tot = out_vis + out_rea
+    cost = (
+        (in_unc / 1_000_000.0) * float(entry["input_uncached"])
+        + (in_cached / 1_000_000.0) * float(entry.get("input_cached_read", entry["input_uncached"]))
+        + (out_tot / 1_000_000.0) * float(entry["output"])
+    )
+    return round(cost, 4), entry.get("source"), pricing_doc.get("as_of")
+
+
 def detect_anomalies(aggregate: dict[str, Any]) -> list[str]:
     """Return human-readable automated anomaly flags per llm-benchmark-ux."""
     flags: list[str] = []

@@ -14,14 +14,15 @@ An agent is dropped at a seeded random point several light-years from Earth, fac
 
 ### `v0.2` Async Suite (`medium`: 3.0–8.0 ly shell, seeds `100–104`, 50 steps, `concurrency=5`, `earth_view_au=0.05`)
 
-| Model | Wall Clock | Mean Final Dist | Best Final Dist | Mean Progress (mean ± SE) | Mean Aim Error | `< 0.5 ly` | Earth View | Valid Steps | Est. Cost |
+| Model | Wall Clock | Mean Final Dist | Best Final Dist | Mean Progress (mean ± SE) | Mean Aim Error | `< 0.5 ly` | Earth View | Valid Steps | Official Vendor Cost\* |
 | --- | ---: | ---: | ---: | ---: | ---: | :---: | :---: | ---: | ---: |
-| **`google-gemma-4-31b-instruct`** | `38.0 m` | `10.9883 ly` | `5.58 ly` | `-74.38% ± 41.72%` | `92.31°` | 0 / 5 | 0 / 5 | 98.4% | `$0.1024` |
-| **`claude-haiku-5.5`** | `24.5 m` | `11.2179 ly` | `4.34 ly` | `-96.22% ± 55.34%` | `71.66°` | 0 / 5 | 0 / 5 | 91.6% | `$0.0684` |
-| **`qwen-4-35b-a3b`** | `20.8 m` | `10.4629 ly` | `4.75 ly` | `-107.18% ± 106.36%` | `63.19°` | 0 / 5 | 0 / 5 | 97.2% | `$0.0506` |
-| **`mistral-5-flash`** *(flagged)*\* | `21.5 m` | `6.7651 ly` | `3.08 ly` | `-4.64% ± 10.22%` | `70.34°` | 0 / 5 | 0 / 5 | 88.4% | `$0.1424` |
+| **`google-gemma-4-31b-instruct`** | `38.0 m` | `10.9883 ly` | `5.58 ly` | `-74.38% ± 41.72%` | `92.31°` | 0 / 5 | 0 / 5 | 98.4% | `$0.25` |
+| **`claude-haiku-5.5`** | `24.5 m` | `11.2179 ly` | `4.34 ly` | `-96.22% ± 55.34%` | `71.66°` | 0 / 5 | 0 / 5 | 91.6% | `$0.14` |
+| **`qwen-4-35b-a3b`** | `20.8 m` | `10.4629 ly` | `4.75 ly` | `-107.18% ± 106.36%` | `63.19°` | 0 / 5 | 0 / 5 | 97.2% | `$0.14` |
+| **`mistral-5-flash`** *(flagged)* | `21.5 m` | `6.7651 ly` | `3.08 ly` | `-4.64% ± 10.22%` | `70.34°` | 0 / 5 | 0 / 5 | 88.4% | `$0.46` |
 
-*\*Anomaly flags (full token/finish-reason breakdown in [`results/leaderboard.json`](results/leaderboard.json)):*
+*\*Costs normalized to official vendor standard-tier API list prices as of `2026-12-30` from exact recorded token counts (see [`config/vendor_pricing.json`](config/vendor_pricing.json) and [`results/leaderboard.json`](results/leaderboard.json) for full token breakdowns and raw gateway spend).*
+*Anomaly flags:*
 - `mistral-5-flash`: hit `finish_reason=length` on `18/181` steps (`9.9% > 5%`) and stopped early at step `181/250` on the `$0.14` budget cap.
 - `google-gemma-4-31b-instruct` (`4/250`), `qwen-4-35b-a3b` (`5/250`), and `claude-haiku-5.5` (`13/250`) had minor transient upstream connection/402 errors; all 5 episodes completed with `0` (`Gemma 4`, `Haiku 5.5`) or `1` (`Qwen 4`, `0.4%`) length truncations.
 
@@ -29,12 +30,12 @@ An agent is dropped at a seeded random point several light-years from Earth, fac
 
 All models ran on the exact same 5 deterministic spawns (`mean start = 6.357 ly` from Sol, `reasoning_effort=high`, `1920x1080` PNG observations, zero HUD/labels):
 
-| Model | Mean Final Dist | Best Final Dist | Mean Progress | Mean Aim Error | `< 0.5 ly` | `< 0.01 ly` (Solar System) | `< 2 AU` | Valid Steps |
-| --- | ---: | ---: | ---: | ---: | :---: | :---: | :---: | ---: |
-| **`gpt-6.3-astra`** | **`0.0102 ly`** | **`49.5 AU`** (`0.00078 ly`) | **`+99.84%`** | **`0.07°`** | **5 / 5** | **4 / 5** | 0 / 5 | 100.0% |
-| **`gpt-6.2-sol`** | **`0.3529 ly`** | **`1,113.9 AU`** (`0.0176 ly`) | **`+94.75%`** | **`1.16°`** | **4 / 5** | 0 / 5 | 0 / 5 | 100.0% |
-| **`deepseek-v4.1-flash-1214`** | `4.3616 ly` | `1.52 ly` | `+30.60%` | `40.20°` | 0 / 5 | 0 / 5 | 0 / 5 | 93.3% |
-| **`random`** (baseline) | `8.3353 ly` | `7.20 ly` | `-37.89%` | `88.74°` | 0 / 5 | 0 / 5 | 0 / 5 | 100.0% |
+| Model | Mean Final Dist | Best Final Dist | Mean Progress | Mean Aim Error | `< 0.5 ly` | `< 0.01 ly` (Solar System) | `< 2 AU` | Valid Steps | Official Vendor Cost\* |
+| --- | ---: | ---: | ---: | ---: | :---: | :---: | :---: | ---: | ---: |
+| **`gpt-6.3-astra`** | **`0.0102 ly`** | **`49.5 AU`** (`0.00078 ly`) | **`+99.84%`** | **`0.07°`** | **5 / 5** | **4 / 5** | 0 / 5 | 100.0% | `$3.13` |
+| **`gpt-6.2-sol`** | **`0.3529 ly`** | **`1,113.9 AU`** (`0.0176 ly`) | **`+94.75%`** | **`1.16°`** | **4 / 5** | 0 / 5 | 0 / 5 | 100.0% | `$1.31` |
+| **`deepseek-v4.1-flash-1214`** | `4.3616 ly` | `1.52 ly` | `+30.60%` | `40.20°` | 0 / 5 | 0 / 5 | 0 / 5 | 93.3% | `$0.50` |
+| **`random`** (baseline) | `8.3353 ly` | `7.20 ly` | `-37.89%` | `88.74°` | 0 / 5 | 0 / 5 | 0 / 5 | 100.0% | `$0.00` |
 
 *Extended DeepSeek ablations (full data in [`results/leaderboard.json`](results/leaderboard.json)):*
 - `deepseek-v4.1-flash-1214` (10×15, seeds `100–109`): `-5.09%` mean progress (`+2.70%` median), `69.18°` mean aim error, `0/10` within `0.5 ly`.
@@ -150,9 +151,11 @@ python3 se_bench.py run \
   --seed 100
 ```
 
-Resume an interrupted run or re-score a saved batch offline with zero LLM API calls:
+Resume an interrupted run, live-watch an active run in your browser, or re-score a saved batch offline with zero LLM API calls:
 
 ```bash
+python3 se_bench.py run --agent openai --model gpt-6.3-astra --watch-port 8766
+python3 se_bench.py watch runs/<run_id> --port 8766
 python3 se_bench.py run --agent openai --model gpt-6.3-astra --resume runs/<run_id> --retry-failed
 python3 se_bench.py rescore runs/<run_id>
 ```

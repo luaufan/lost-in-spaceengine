@@ -33,6 +33,7 @@ from .coords import (
 )
 from .env import REPO_ROOT, SpaceEngineEnv
 from .replay import write_batch_replay, write_episode_replay
+from .watcher import serve_watch_foreground, start_watch_server_background
 from .reporting import (
     LiveObserver,
     atomic_write_json,
@@ -901,61 +902,73 @@ def cmd_run(args: argparse.Namespace) -> int:
     observer.emit("run_started", model=model_label, difficulty=diff_name, episodes=args.episodes, max_steps=args.max_steps)
     observer.write_status()
 
+    watch_srv = None
+    if getattr(args, "watch_port", 0):
+        watch_srv = start_watch_server_background(batch_dir, port=args.watch_port)
+        print(f"[live watch] Open http://127.0.0.1:{args.watch_port}/ to watch episodes and POV frames live.", flush=True)
+    else:
+        print(f"[live watch] Run in another terminal: python3 se_bench.py watch {batch_dir} --port 8766", flush=True)
+
     t_batch_start = time.time()
     interrupted = False
 
-    if args.sync_xtest:
-        env = SpaceEngineEnv(display=args.display, vram_mb=args.vram_mb)
-        results = []
-        start_ep = args.start_episode
-        end_ep = min(args.episodes, args.end_episode) if args.end_episode is not None else args.episodes
-        for ep in range(args.episodes):
-            ep_seed = args.seed + ep
-            ep_dir = batch_dir / f"ep_{ep:02d}_seed{ep_seed}"
-            ep_json = ep_dir / "episode.json"
-            if ep < start_ep or ep >= end_ep:
-                if ep_json.exists():
+    try:
+        if args.sync_xtest:
+            env = SpaceEngineEnv(display=args.display, vram_mb=args.vram_mb)
+            results = []
+            start_ep = args.start_episode
+            end_ep = min(args.episodes, args.end_episode) if args.end_episode is not None else args.episodes
+            for ep in range(args.episodes):
+                ep_seed = args.seed + ep
+                ep_dir = batch_dir / f"ep_{ep:02d}_seed{ep_seed}"
+                ep_json = ep_dir / "episode.json"
+                if ep < start_ep or ep >= end_ep:
+                    if ep_json.exists():
+                        results.append(json.loads(ep_json.read_text()))
+                    continue
+                if ep_json.exists() and not args.overwrite:
+                    print(f"[episode {ep:02d} seed={ep_seed}] Already complete, loading cached episode.json", flush=True)
                     results.append(json.loads(ep_json.read_text()))
-                continue
-            if ep_json.exists() and not args.overwrite:
-                print(f"[episode {ep:02d} seed={ep_seed}] Already complete, loading cached episode.json", flush=True)
-                results.append(json.loads(ep_json.read_text()))
-                continue
-            spawn = sample_spawn(
-                seed=ep_seed,
-                min_ly=min_ly,
-                max_ly=max_ly,
-                velocity_ly_s=init_speed,
-                fov_deg=args.init_fov,
-                difficulty=diff_name,
+                    continue
+                spawn = sample_spawn(
+                    seed=ep_seed,
+                    min_ly=min_ly,
+                    max_ly=max_ly,
+                    velocity_ly_s=init_speed,
+                    fov_deg=args.init_fov,
+                    difficulty=diff_name,
+                )
+                agent = _make_agent(args, ep_seed)
+                summary = run_single_episode_sync_xtest(
+                    env,
+                    agent,
+                    spawn,
+                    ep_dir,
+                    max_steps=args.max_steps,
+                    min_ly=min_ly,
+                    max_ly=max_ly,
+                    model_name=model_label,
+                    earth_view_au=args.earth_view_au,
+                )
+                results.append(summary)
+                write_batch_replay(batch_dir, model=model_label)
+        else:
+            results, interrupted = asyncio.run(
+                _run_batch_async(
+                    args=args,
+                    batch_dir=batch_dir,
+                    min_ly=min_ly,
+                    max_ly=max_ly,
+                    init_speed=init_speed,
+                    diff_name=diff_name,
+                    model_label=model_label,
+                    observer=observer,
+                )
             )
-            agent = _make_agent(args, ep_seed)
-            summary = run_single_episode_sync_xtest(
-                env,
-                agent,
-                spawn,
-                ep_dir,
-                max_steps=args.max_steps,
-                min_ly=min_ly,
-                max_ly=max_ly,
-                model_name=model_label,
-                earth_view_au=args.earth_view_au,
-            )
-            results.append(summary)
-            write_batch_replay(batch_dir, model=model_label)
-    else:
-        results, interrupted = asyncio.run(
-            _run_batch_async(
-                args=args,
-                batch_dir=batch_dir,
-                min_ly=min_ly,
-                max_ly=max_ly,
-                init_speed=init_speed,
-                diff_name=diff_name,
-                model_label=model_label,
-                observer=observer,
-            )
-        )
+    finally:
+        if watch_srv is not None:
+            watch_srv.shutdown()
+            watch_srv.server_close()
 
     completed = [r for r in results if r.get("status", "completed") == "completed"]
     infra_failed = [r for r in results if r.get("status") == "infra_error"]
@@ -1042,6 +1055,12 @@ def cmd_rescore(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_watch(args: argparse.Namespace) -> int:
+    target = pathlib.Path(args.path).resolve()
+    serve_watch_foreground(target, port=args.port, host=args.host)
+    return 0
+
+
 def cmd_panorama(args: argparse.Namespace) -> int:
     min_ly, max_ly, init_speed, diff_name = _resolve_difficulty(args)
     ts = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -1122,6 +1141,7 @@ def main() -> int:
     pr.add_argument("--resume", default="", help="Resume an existing run directory (skips completed episodes, retries interrupted/infra_error)")
     pr.add_argument("--retry-failed", action="store_true", help="Retry previous interrupted or infra_error episodes when resuming")
     pr.add_argument("--dry-run", action="store_true", help="Validate environment, credentials, and spawns without booting SpaceEngine or calling LLMs")
+    pr.add_argument("--watch-port", type=int, default=0, help="Start a read-only live-watch web dashboard on this loopback port during the run (e.g. 8766)")
     pr.add_argument("--max-cost-usd", type=float, default=None, help="Optional suite spend guardrail in USD")
     pr.add_argument("--stuck-threshold", type=int, default=10, help="Stop an episode after N consecutive identical failing steps (0 disables)")
     pr.add_argument("--start-episode", type=int, default=0)
@@ -1147,6 +1167,12 @@ def main() -> int:
     prs.add_argument("path", help="Saved batch run directory containing ep_* subdirectories")
     prs.add_argument("--earth-view-au", type=float, default=None, help="Optional override for Earth viewing-distance threshold (AU)")
     prs.set_defaults(func=cmd_rescore)
+
+    pw = sub.add_parser("watch", help="Launch read-only live-watch dashboard for an active or completed run")
+    pw.add_argument("path", help="Batch run directory containing live_status.json and ep_* subdirectories")
+    pw.add_argument("--port", type=int, default=8766, help="Loopback HTTP port (default: 8766)")
+    pw.add_argument("--host", default="127.0.0.1", help="Bind address (default: 127.0.0.1)")
+    pw.set_defaults(func=cmd_watch)
 
     pp = sub.add_parser("panorama", help="Capture 6 directional 1080p frames from a seeded spawn point")
     pp.add_argument("--seed", type=int, default=42)
