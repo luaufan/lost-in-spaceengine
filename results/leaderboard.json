@@ -1,11 +1,13 @@
 {
   "benchmark": "Lost in SpaceEngine",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "difficulty": "medium",
   "shell_ly": [
     3.0,
     8.0
   ],
+  "max_steps": 50,
+  "earth_view_au": 0.05,
   "fixed_seeds_5": [
     100,
     101,
@@ -13,13 +15,19 @@
     103,
     104
   ],
-  "entries_5seed_15step": [
+  "pricing_policy": "Official vendor standard-tier API list prices (as of 2026-12-30) computed from exact recorded token counts; raw gateway spend preserved in gateway_measured_cost_usd.",
+  "entries": [
     {
-      "label": "gpt-6.3-astra (high, 5x15)",
-      "model": "gpt-6.3-astra",
+      "model": "gpt-6.2-sol",
+      "vendor": "OpenAI",
+      "report": "reports/gpt-6.2-sol.md",
       "episodes": 5,
-      "max_steps": 15,
+      "max_steps": 50,
+      "earth_view_au": 0.05,
       "reasoning_effort": "high",
+      "mode": "async_multiplexed",
+      "concurrency": 5,
+      "wall_seconds": 1759.3,
       "seeds": [
         100,
         101,
@@ -27,709 +35,143 @@
         103,
         104
       ],
-      "mean_start_ly": 6.356,
-      "mean_final_ly": 0.0102,
-      "best_final_ly": 0.000782,
-      "best_final_au": 49.5,
-      "mean_progress_pct": 99.84,
-      "median_progress_pct": 99.92,
-      "mean_aim_error_deg": 0.07,
+      "mean_start_ly": 6.3565,
+      "mean_final_ly": 0.0,
+      "mean_final_earth_au": 0.03,
+      "best_final_ly": 1.6e-05,
+      "best_final_earth_au": 0.0023,
+      "mean_progress_pct": 100.0,
+      "se_progress_pct": 0.0,
+      "median_progress_pct": 100.0,
+      "mean_aim_error_deg": 0.0,
+      "valid_steps": 218,
+      "total_steps": 218,
       "valid_step_pct": 100.0,
+      "infra_error_steps": 0,
+      "model_error_steps": 0,
+      "latency_s_p50": 26.2,
+      "latency_s_p95": 66.9,
+      "finish_reasons": {
+        "stop": 218
+      },
+      "tokens": {
+        "input_uncached": 913500,
+        "input_cached_read": 0,
+        "output_visible": 10927,
+        "output_reasoning": 64540,
+        "total": 988967
+      },
       "tiers": {
         "within_0_5_ly": 5,
-        "solar_system_0_01_ly": 4,
-        "inner_solar_system_2_au": 0
+        "solar_system_0_01_ly": 5,
+        "inner_solar_system_2_au": 5,
+        "earth_viewing_distance": 3
       },
-      "total_cost_usd": 3.132,
+      "cost_status": "official_vendor",
+      "pricing_source": "OpenAI API standard pricing (<=272k context)",
+      "pricing_as_of": "2026-12-30",
+      "official_vendor_cost_usd": 2.5817,
+      "gateway_measured_cost_usd": 0.00375,
       "per_seed": [
         {
           "seed": 100,
           "start_ly": 6.8539,
-          "final_ly": 0.038396,
-          "final_au": 2428.2,
-          "progress_pct": 99.44,
-          "aim_error_deg": 0.29,
-          "tiers": {
-            "within_0_5_ly": true,
-            "solar_system_0_01_ly": false,
-            "inner_solar_system_2_au": false
-          }
-        },
-        {
-          "seed": 101,
-          "start_ly": 7.8263,
-          "final_ly": 0.000782,
-          "final_au": 49.5,
-          "progress_pct": 99.99,
+          "final_ly": 1.6e-05,
+          "final_au": 1.0,
+          "final_earth_au": 0.0232,
+          "steps": 39,
+          "progress_pct": 100.0,
           "aim_error_deg": 0.0,
+          "early_stop": "earth_viewing_distance",
           "tiers": {
             "within_0_5_ly": true,
             "solar_system_0_01_ly": true,
-            "inner_solar_system_2_au": false
+            "inner_solar_system_2_au": true,
+            "earth_viewing_distance": true
           }
         },
         {
-          "seed": 102,
-          "start_ly": 3.8484,
-          "final_ly": 0.002889,
-          "final_au": 182.7,
-          "progress_pct": 99.92,
-          "aim_error_deg": 0.04,
+          "seed": 101,
+          "start_ly": 7.8263,
+          "final_ly": 1.6e-05,
+          "final_au": 1.0,
+          "final_earth_au": 0.0114,
+          "steps": 49,
+          "progress_pct": 100.0,
+          "aim_error_deg": 0.0,
+          "early_stop": "earth_viewing_distance",
           "tiers": {
             "within_0_5_ly": true,
             "solar_system_0_01_ly": true,
-            "inner_solar_system_2_au": false
+            "inner_solar_system_2_au": true,
+            "earth_viewing_distance": true
           }
         },
         {
-          "seed": 103,
-          "start_ly": 6.5942,
-          "final_ly": 0.002236,
-          "final_au": 141.4,
-          "progress_pct": 99.97,
-          "aim_error_deg": 0.02,
+          "seed": 102,
+          "start_ly": 3.8484,
+          "final_ly": 1.5e-05,
+          "final_au": 0.9,
+          "final_earth_au": 0.0735,
+          "steps": 42,
+          "progress_pct": 100.0,
+          "aim_error_deg": 0.0,
+          "early_stop": null,
           "tiers": {
             "within_0_5_ly": true,
             "solar_system_0_01_ly": true,
-            "inner_solar_system_2_au": false
+            "inner_solar_system_2_au": true,
+            "earth_viewing_distance": false
           }
         },
         {
-          "seed": 104,
-          "start_ly": 6.6595,
-          "final_ly": 0.006655,
-          "final_au": 420.8,
-          "progress_pct": 99.9,
-          "aim_error_deg": 0.02,
+          "seed": 103,
+          "start_ly": 6.5942,
+          "final_ly": 1.6e-05,
+          "final_au": 1.0,
+          "final_earth_au": 0.0023,
+          "steps": 48,
+          "progress_pct": 100.0,
+          "aim_error_deg": 0.0,
+          "early_stop": "earth_viewing_distance",
           "tiers": {
             "within_0_5_ly": true,
             "solar_system_0_01_ly": true,
-            "inner_solar_system_2_au": false
+            "inner_solar_system_2_au": true,
+            "earth_viewing_distance": true
           }
-        }
-      ],
-      "gateway_measured_cost_usd": 0.03191,
-      "tokens": {
-        "input_uncached": 282580,
-        "input_cached_read": 0,
-        "output_visible": 4687,
-        "output_reasoning": 17096,
-        "total": 304363
-      },
-      "cost_status": "official_vendor",
-      "pricing_source": "OpenAI API standard pricing (<=272k context)",
-      "pricing_as_of": "2026-12-30",
-      "official_vendor_cost_usd": 3.132
-    },
-    {
-      "label": "gpt-6.2-sol (high, 5x15)",
-      "model": "gpt-6.2-sol",
-      "episodes": 5,
-      "max_steps": 15,
-      "reasoning_effort": "high",
-      "seeds": [
-        100,
-        101,
-        102,
-        103,
-        104
-      ],
-      "mean_start_ly": 6.356,
-      "mean_final_ly": 0.3529,
-      "best_final_ly": 0.017613,
-      "best_final_au": 1113.9,
-      "mean_progress_pct": 94.75,
-      "median_progress_pct": 94.95,
-      "mean_aim_error_deg": 1.16,
-      "valid_step_pct": 100.0,
-      "tiers": {
-        "within_0_5_ly": 4,
-        "solar_system_0_01_ly": 0,
-        "inner_solar_system_2_au": 0
-      },
-      "total_cost_usd": 1.3135,
-      "per_seed": [
+        },
         {
-          "seed": 100,
-          "start_ly": 6.8539,
-          "final_ly": 0.119096,
-          "final_au": 7531.8,
-          "progress_pct": 98.26,
-          "aim_error_deg": 0.95,
+          "seed": 104,
+          "start_ly": 6.6595,
+          "final_ly": 1.5e-05,
+          "final_au": 1.0,
+          "final_earth_au": 0.0553,
+          "steps": 40,
+          "progress_pct": 100.0,
+          "aim_error_deg": 0.0,
+          "early_stop": null,
           "tiers": {
             "within_0_5_ly": true,
-            "solar_system_0_01_ly": false,
-            "inner_solar_system_2_au": false
-          }
-        },
-        {
-          "seed": 101,
-          "start_ly": 7.8263,
-          "final_ly": 1.041256,
-          "final_au": 65850.1,
-          "progress_pct": 86.7,
-          "aim_error_deg": 2.51,
-          "tiers": {
-            "within_0_5_ly": false,
-            "solar_system_0_01_ly": false,
-            "inner_solar_system_2_au": false
-          }
-        },
-        {
-          "seed": 102,
-          "start_ly": 3.8484,
-          "final_ly": 0.194521,
-          "final_au": 12301.7,
-          "progress_pct": 94.95,
-          "aim_error_deg": 1.66,
-          "tiers": {
-            "within_0_5_ly": true,
-            "solar_system_0_01_ly": false,
-            "inner_solar_system_2_au": false
-          }
-        },
-        {
-          "seed": 103,
-          "start_ly": 6.5942,
-          "final_ly": 0.017613,
-          "final_au": 1113.9,
-          "progress_pct": 99.73,
-          "aim_error_deg": 0.05,
-          "tiers": {
-            "within_0_5_ly": true,
-            "solar_system_0_01_ly": false,
-            "inner_solar_system_2_au": false
-          }
-        },
-        {
-          "seed": 104,
-          "start_ly": 6.6595,
-          "final_ly": 0.391921,
-          "final_au": 24785.5,
-          "progress_pct": 94.11,
-          "aim_error_deg": 0.65,
-          "tiers": {
-            "within_0_5_ly": true,
-            "solar_system_0_01_ly": false,
-            "inner_solar_system_2_au": false
+            "solar_system_0_01_ly": true,
+            "inner_solar_system_2_au": true,
+            "earth_viewing_distance": false
           }
         }
       ],
-      "gateway_measured_cost_usd": 0.00029,
-      "tokens": {
-        "input_uncached": 277552,
-        "input_cached_read": 0,
-        "output_visible": 3823,
-        "output_reasoning": 72018,
-        "total": 353393
-      },
-      "cost_status": "official_vendor",
-      "pricing_source": "OpenAI API standard pricing (<=272k context)",
-      "pricing_as_of": "2026-12-30",
-      "official_vendor_cost_usd": 1.3135
+      "anomalies": []
     },
     {
-      "label": "deepseek-v4.1-flash-1214 (high, 5x15 subset)",
-      "model": "deepseek-v4.1-flash-1214",
-      "episodes": 5,
-      "max_steps": 15,
-      "reasoning_effort": "high",
-      "seeds": [
-        100,
-        101,
-        102,
-        103,
-        104
-      ],
-      "mean_start_ly": 6.356,
-      "mean_final_ly": 4.3616,
-      "best_final_ly": 1.517071,
-      "best_final_au": 95941.2,
-      "mean_progress_pct": 30.6,
-      "median_progress_pct": 22.25,
-      "mean_aim_error_deg": 40.2,
-      "valid_step_pct": 93.3,
-      "tiers": {
-        "within_0_5_ly": 0,
-        "solar_system_0_01_ly": 0,
-        "inner_solar_system_2_au": 0
-      },
-      "total_cost_usd": 0.5004,
-      "per_seed": [
-        {
-          "seed": 100,
-          "start_ly": 6.8539,
-          "final_ly": 5.923646,
-          "final_au": 374617.7,
-          "progress_pct": 13.57,
-          "aim_error_deg": 59.47,
-          "tiers": {
-            "within_0_5_ly": false,
-            "solar_system_0_01_ly": false,
-            "inner_solar_system_2_au": false
-          }
-        },
-        {
-          "seed": 101,
-          "start_ly": 7.8263,
-          "final_ly": 6.062467,
-          "final_au": 383397.0,
-          "progress_pct": 22.54,
-          "aim_error_deg": 44.46,
-          "tiers": {
-            "within_0_5_ly": false,
-            "solar_system_0_01_ly": false,
-            "inner_solar_system_2_au": false
-          }
-        },
-        {
-          "seed": 102,
-          "start_ly": 3.8484,
-          "final_ly": 3.177603,
-          "final_au": 200955.1,
-          "progress_pct": 17.43,
-          "aim_error_deg": 35.4,
-          "tiers": {
-            "within_0_5_ly": false,
-            "solar_system_0_01_ly": false,
-            "inner_solar_system_2_au": false
-          }
-        },
-        {
-          "seed": 103,
-          "start_ly": 6.5942,
-          "final_ly": 5.127313,
-          "final_au": 324256.8,
-          "progress_pct": 22.25,
-          "aim_error_deg": 48.49,
-          "tiers": {
-            "within_0_5_ly": false,
-            "solar_system_0_01_ly": false,
-            "inner_solar_system_2_au": false
-          }
-        },
-        {
-          "seed": 104,
-          "start_ly": 6.6595,
-          "final_ly": 1.517071,
-          "final_au": 95941.2,
-          "progress_pct": 77.22,
-          "aim_error_deg": 13.17,
-          "tiers": {
-            "within_0_5_ly": false,
-            "solar_system_0_01_ly": false,
-            "inner_solar_system_2_au": false
-          }
-        }
-      ],
-      "gateway_measured_cost_usd": 0.06374,
-      "tokens": {
-        "input_uncached": 108702,
-        "input_cached_read": 47775,
-        "output_visible": 4583,
-        "output_reasoning": 385016,
-        "total": 546076
-      },
-      "cost_status": "official_vendor",
-      "pricing_source": "DeepSeek API standard peak pricing",
-      "pricing_as_of": "2026-12-30",
-      "official_vendor_cost_usd": 0.5004
-    },
-    {
-      "label": "random-baseline (5x15)",
-      "model": "random",
-      "episodes": 5,
-      "max_steps": 15,
-      "reasoning_effort": "high",
-      "seeds": [
-        100,
-        101,
-        102,
-        103,
-        104
-      ],
-      "mean_start_ly": 6.356,
-      "mean_final_ly": 8.3353,
-      "best_final_ly": 7.204559,
-      "best_final_au": 455624.1,
-      "mean_progress_pct": -37.89,
-      "median_progress_pct": -32.17,
-      "mean_aim_error_deg": 88.74,
-      "valid_step_pct": 100.0,
-      "tiers": {
-        "within_0_5_ly": 0,
-        "solar_system_0_01_ly": 0,
-        "inner_solar_system_2_au": 0
-      },
-      "total_cost_usd": 0.0,
-      "per_seed": [
-        {
-          "seed": 100,
-          "start_ly": 6.8539,
-          "final_ly": 9.058765,
-          "final_au": 572886.1,
-          "progress_pct": -32.17,
-          "aim_error_deg": 88.5,
-          "tiers": {
-            "within_0_5_ly": false,
-            "solar_system_0_01_ly": false,
-            "inner_solar_system_2_au": false
-          }
-        },
-        {
-          "seed": 101,
-          "start_ly": 7.8263,
-          "final_ly": 7.637537,
-          "final_au": 483006.0,
-          "progress_pct": 2.41,
-          "aim_error_deg": 70.45,
-          "tiers": {
-            "within_0_5_ly": false,
-            "solar_system_0_01_ly": false,
-            "inner_solar_system_2_au": false
-          }
-        },
-        {
-          "seed": 102,
-          "start_ly": 3.8484,
-          "final_ly": 7.571853,
-          "final_au": 478852.1,
-          "progress_pct": -96.75,
-          "aim_error_deg": 92.47,
-          "tiers": {
-            "within_0_5_ly": false,
-            "solar_system_0_01_ly": false,
-            "inner_solar_system_2_au": false
-          }
-        },
-        {
-          "seed": 103,
-          "start_ly": 6.5942,
-          "final_ly": 10.203787,
-          "final_au": 645298.5,
-          "progress_pct": -54.74,
-          "aim_error_deg": 120.29,
-          "tiers": {
-            "within_0_5_ly": false,
-            "solar_system_0_01_ly": false,
-            "inner_solar_system_2_au": false
-          }
-        },
-        {
-          "seed": 104,
-          "start_ly": 6.6595,
-          "final_ly": 7.204559,
-          "final_au": 455624.1,
-          "progress_pct": -8.18,
-          "aim_error_deg": 71.97,
-          "tiers": {
-            "within_0_5_ly": false,
-            "solar_system_0_01_ly": false,
-            "inner_solar_system_2_au": false
-          }
-        }
-      ],
-      "cost_status": "local_free",
-      "official_vendor_cost_usd": 0.0
-    }
-  ],
-  "extended_runs": [
-    {
-      "label": "deepseek-v4.1-flash-1214 (high, 10x15)",
-      "model": "deepseek-v4.1-flash-1214",
-      "episodes": 10,
-      "max_steps": 15,
-      "reasoning_effort": "high",
-      "seeds": [
-        100,
-        101,
-        102,
-        103,
-        104,
-        105,
-        106,
-        107,
-        108,
-        109
-      ],
-      "mean_start_ly": 6.282,
-      "mean_final_ly": 6.3536,
-      "best_final_ly": 1.517071,
-      "best_final_au": 95941.2,
-      "mean_progress_pct": -5.09,
-      "median_progress_pct": 2.7,
-      "mean_aim_error_deg": 69.18,
-      "valid_step_pct": 94.7,
-      "tiers": {
-        "within_0_5_ly": 0,
-        "solar_system_0_01_ly": 0,
-        "inner_solar_system_2_au": 0
-      },
-      "total_cost_usd": 0.9298,
-      "per_seed": [
-        {
-          "seed": 100,
-          "start_ly": 6.8539,
-          "final_ly": 5.923646,
-          "final_au": 374617.7,
-          "progress_pct": 13.57,
-          "aim_error_deg": 59.47,
-          "tiers": {
-            "within_0_5_ly": false,
-            "solar_system_0_01_ly": false,
-            "inner_solar_system_2_au": false
-          }
-        },
-        {
-          "seed": 101,
-          "start_ly": 7.8263,
-          "final_ly": 6.062467,
-          "final_au": 383397.0,
-          "progress_pct": 22.54,
-          "aim_error_deg": 44.46,
-          "tiers": {
-            "within_0_5_ly": false,
-            "solar_system_0_01_ly": false,
-            "inner_solar_system_2_au": false
-          }
-        },
-        {
-          "seed": 102,
-          "start_ly": 3.8484,
-          "final_ly": 3.177603,
-          "final_au": 200955.1,
-          "progress_pct": 17.43,
-          "aim_error_deg": 35.4,
-          "tiers": {
-            "within_0_5_ly": false,
-            "solar_system_0_01_ly": false,
-            "inner_solar_system_2_au": false
-          }
-        },
-        {
-          "seed": 103,
-          "start_ly": 6.5942,
-          "final_ly": 5.127313,
-          "final_au": 324256.8,
-          "progress_pct": 22.25,
-          "aim_error_deg": 48.49,
-          "tiers": {
-            "within_0_5_ly": false,
-            "solar_system_0_01_ly": false,
-            "inner_solar_system_2_au": false
-          }
-        },
-        {
-          "seed": 104,
-          "start_ly": 6.6595,
-          "final_ly": 1.517071,
-          "final_au": 95941.2,
-          "progress_pct": 77.22,
-          "aim_error_deg": 13.17,
-          "tiers": {
-            "within_0_5_ly": false,
-            "solar_system_0_01_ly": false,
-            "inner_solar_system_2_au": false
-          }
-        },
-        {
-          "seed": 105,
-          "start_ly": 6.9536,
-          "final_ly": 7.806921,
-          "final_au": 493718.1,
-          "progress_pct": -12.27,
-          "aim_error_deg": 68.06,
-          "tiers": {
-            "within_0_5_ly": false,
-            "solar_system_0_01_ly": false,
-            "inner_solar_system_2_au": false
-          }
-        },
-        {
-          "seed": 106,
-          "start_ly": 3.0838,
-          "final_ly": 6.173662,
-          "final_au": 390429.1,
-          "progress_pct": -100.2,
-          "aim_error_deg": 96.65,
-          "tiers": {
-            "within_0_5_ly": false,
-            "solar_system_0_01_ly": false,
-            "inner_solar_system_2_au": false
-          }
-        },
-        {
-          "seed": 107,
-          "start_ly": 7.8614,
-          "final_ly": 9.778337,
-          "final_au": 618392.6,
-          "progress_pct": -24.38,
-          "aim_error_deg": 121.79,
-          "tiers": {
-            "within_0_5_ly": false,
-            "solar_system_0_01_ly": false,
-            "inner_solar_system_2_au": false
-          }
-        },
-        {
-          "seed": 108,
-          "start_ly": 7.4022,
-          "final_ly": 11.764118,
-          "final_au": 743975.5,
-          "progress_pct": -58.93,
-          "aim_error_deg": 150.37,
-          "tiers": {
-            "within_0_5_ly": false,
-            "solar_system_0_01_ly": false,
-            "inner_solar_system_2_au": false
-          }
-        },
-        {
-          "seed": 109,
-          "start_ly": 5.7362,
-          "final_ly": 6.204774,
-          "final_au": 392396.6,
-          "progress_pct": -8.17,
-          "aim_error_deg": 53.93,
-          "tiers": {
-            "within_0_5_ly": false,
-            "solar_system_0_01_ly": false,
-            "inner_solar_system_2_au": false
-          }
-        }
-      ],
-      "gateway_measured_cost_usd": 0.11861,
-      "tokens": {
-        "input_uncached": 218663,
-        "input_cached_read": 95550,
-        "output_visible": 9274,
-        "output_reasoning": 710421,
-        "total": 1033908
-      },
-      "cost_status": "official_vendor",
-      "pricing_source": "DeepSeek API standard peak pricing",
-      "pricing_as_of": "2026-12-30",
-      "official_vendor_cost_usd": 0.9298
-    },
-    {
-      "label": "deepseek-v4.1-flash-1214 (high, 5x30)",
-      "model": "deepseek-v4.1-flash-1214",
-      "episodes": 5,
-      "max_steps": 30,
-      "reasoning_effort": "high",
-      "seeds": [
-        100,
-        101,
-        102,
-        103,
-        104
-      ],
-      "mean_start_ly": 6.356,
-      "mean_final_ly": 7.8073,
-      "best_final_ly": 1.154275,
-      "best_final_au": 72997.6,
-      "mean_progress_pct": -31.78,
-      "median_progress_pct": -28.34,
-      "mean_aim_error_deg": 101.02,
-      "valid_step_pct": 97.3,
-      "tiers": {
-        "within_0_5_ly": 0,
-        "solar_system_0_01_ly": 0,
-        "inner_solar_system_2_au": 0
-      },
-      "total_cost_usd": 0.7443,
-      "per_seed": [
-        {
-          "seed": 100,
-          "start_ly": 6.8539,
-          "final_ly": 12.012787,
-          "final_au": 759701.6,
-          "progress_pct": -75.27,
-          "aim_error_deg": 165.59,
-          "tiers": {
-            "within_0_5_ly": false,
-            "solar_system_0_01_ly": false,
-            "inner_solar_system_2_au": false
-          }
-        },
-        {
-          "seed": 101,
-          "start_ly": 7.8263,
-          "final_ly": 10.04449,
-          "final_au": 635224.3,
-          "progress_pct": -28.34,
-          "aim_error_deg": 130.73,
-          "tiers": {
-            "within_0_5_ly": false,
-            "solar_system_0_01_ly": false,
-            "inner_solar_system_2_au": false
-          }
-        },
-        {
-          "seed": 102,
-          "start_ly": 3.8484,
-          "final_ly": 9.056228,
-          "final_au": 572725.6,
-          "progress_pct": -135.32,
-          "aim_error_deg": 127.93,
-          "tiers": {
-            "within_0_5_ly": false,
-            "solar_system_0_01_ly": false,
-            "inner_solar_system_2_au": false
-          }
-        },
-        {
-          "seed": 103,
-          "start_ly": 6.5942,
-          "final_ly": 6.76868,
-          "final_au": 428058.6,
-          "progress_pct": -2.65,
-          "aim_error_deg": 80.3,
-          "tiers": {
-            "within_0_5_ly": false,
-            "solar_system_0_01_ly": false,
-            "inner_solar_system_2_au": false
-          }
-        },
-        {
-          "seed": 104,
-          "start_ly": 6.6595,
-          "final_ly": 1.154275,
-          "final_au": 72997.6,
-          "progress_pct": 82.67,
-          "aim_error_deg": 0.56,
-          "tiers": {
-            "within_0_5_ly": false,
-            "solar_system_0_01_ly": false,
-            "inner_solar_system_2_au": false
-          }
-        }
-      ],
-      "gateway_measured_cost_usd": 0.09345,
-      "tokens": {
-        "input_uncached": 365791,
-        "input_cached_read": 52929,
-        "output_visible": 11781,
-        "output_reasoning": 516730,
-        "total": 947231
-      },
-      "cost_status": "official_vendor",
-      "pricing_source": "DeepSeek API standard peak pricing",
-      "pricing_as_of": "2026-12-30",
-      "official_vendor_cost_usd": 0.7443
-    }
-  ],
-  "entries_v02_5seed_50step": [
-    {
-      "label": "google-gemma-4-31b-instruct (high, 5x50)",
-      "model": "google-gemma-4-31b-instruct",
+      "model": "gpt-6.1-terra",
+      "vendor": "OpenAI",
+      "report": "reports/gpt-6.1-terra.md",
       "episodes": 5,
       "max_steps": 50,
       "earth_view_au": 0.05,
       "reasoning_effort": "high",
       "mode": "async_multiplexed",
       "concurrency": 5,
-      "wall_seconds": 2277.87,
+      "wall_seconds": 1333.2,
       "seeds": [
         100,
         101,
@@ -738,26 +180,30 @@
         104
       ],
       "mean_start_ly": 6.3565,
-      "mean_final_ly": 10.9883,
-      "best_final_ly": 5.580197,
-      "best_final_au": 352897.7,
-      "mean_progress_pct": -74.38,
-      "se_progress_pct": 41.72,
-      "median_progress_pct": -41.48,
-      "mean_aim_error_deg": 92.31,
-      "valid_steps": 246,
-      "total_steps": 250,
-      "valid_step_pct": 98.4,
-      "infra_error_steps": 4,
+      "mean_final_ly": 6.601,
+      "mean_final_earth_au": 417455.18,
+      "best_final_ly": 4.362509,
+      "best_final_earth_au": 275889.6056,
+      "mean_progress_pct": -6.36,
+      "se_progress_pct": 15.09,
+      "median_progress_pct": -13.36,
+      "mean_aim_error_deg": 83.84,
+      "valid_steps": 249,
+      "total_steps": 249,
+      "valid_step_pct": 100.0,
+      "infra_error_steps": 0,
+      "model_error_steps": 0,
+      "latency_s_p50": 15.9,
+      "latency_s_p95": 66.8,
       "finish_reasons": {
-        "stop": 246
+        "stop": 249
       },
       "tokens": {
-        "input_uncached": 602303,
-        "input_cached_read": 77952,
-        "output_visible": 25899,
-        "output_reasoning": 264697,
-        "total": 970851
+        "input_uncached": 1033314,
+        "input_cached_read": 11904,
+        "output_visible": 11271,
+        "output_reasoning": 73253,
+        "total": 1129742
       },
       "tiers": {
         "within_0_5_ly": 0,
@@ -766,21 +212,21 @@
         "earth_viewing_distance": 0
       },
       "cost_status": "official_vendor",
-      "total_cost_usd": 0.2523,
-      "anomalies": [
-        "transient_infra_error_steps:4/250"
-      ],
-      "flagged": false,
+      "pricing_source": "OpenAI API standard pricing (<=272k context)",
+      "pricing_as_of": "2026-12-30",
+      "official_vendor_cost_usd": 1.4565,
+      "gateway_measured_cost_usd": 0.013093,
       "per_seed": [
         {
           "seed": 100,
           "start_ly": 6.8539,
-          "final_ly": 22.495244,
-          "final_au": 1422623.5,
-          "final_earth_au": 1422622.8,
+          "final_ly": 6.358941,
+          "final_au": 402146.3,
+          "final_earth_au": 402145.578,
           "steps": 50,
-          "progress_pct": -228.21,
-          "aim_error_deg": 163.76,
+          "progress_pct": 7.22,
+          "aim_error_deg": 68.08,
+          "early_stop": null,
           "tiers": {
             "within_0_5_ly": false,
             "solar_system_0_01_ly": false,
@@ -791,12 +237,13 @@
         {
           "seed": 101,
           "start_ly": 7.8263,
-          "final_ly": 10.391484,
-          "final_au": 657168.7,
-          "final_earth_au": 657168.1,
+          "final_ly": 4.523786,
+          "final_au": 286089.1,
+          "final_earth_au": 286089.536,
           "steps": 50,
-          "progress_pct": -32.78,
-          "aim_error_deg": 66.76,
+          "progress_pct": 42.2,
+          "aim_error_deg": 34.9,
+          "early_stop": null,
           "tiers": {
             "within_0_5_ly": false,
             "solar_system_0_01_ly": false,
@@ -807,12 +254,13 @@
         {
           "seed": 102,
           "start_ly": 3.8484,
-          "final_ly": 7.145101,
-          "final_au": 451863.9,
-          "final_earth_au": 451863.7,
+          "final_ly": 4.362509,
+          "final_au": 275889.7,
+          "final_earth_au": 275889.6056,
           "steps": 50,
-          "progress_pct": -85.66,
-          "aim_error_deg": 89.8,
+          "progress_pct": -13.36,
+          "aim_error_deg": 84.11,
+          "early_stop": null,
           "tiers": {
             "within_0_5_ly": false,
             "solar_system_0_01_ly": false,
@@ -823,12 +271,13 @@
         {
           "seed": 103,
           "start_ly": 6.5942,
-          "final_ly": 9.329646,
-          "final_au": 590016.9,
-          "final_earth_au": 590017.5,
+          "final_ly": 7.851796,
+          "final_au": 496556.1,
+          "final_earth_au": 496556.8773,
           "steps": 50,
-          "progress_pct": -41.48,
-          "aim_error_deg": 90.84,
+          "progress_pct": -19.07,
+          "aim_error_deg": 93.93,
+          "early_stop": null,
           "tiers": {
             "within_0_5_ly": false,
             "solar_system_0_01_ly": false,
@@ -839,12 +288,13 @@
         {
           "seed": 104,
           "start_ly": 6.6595,
-          "final_ly": 5.580197,
-          "final_au": 352897.7,
-          "final_earth_au": 352898.6,
-          "steps": 50,
-          "progress_pct": 16.21,
-          "aim_error_deg": 50.39,
+          "final_ly": 9.908016,
+          "final_au": 626593.6,
+          "final_earth_au": 626594.303,
+          "steps": 49,
+          "progress_pct": -48.78,
+          "aim_error_deg": 138.17,
+          "early_stop": null,
           "tiers": {
             "within_0_5_ly": false,
             "solar_system_0_01_ly": false,
@@ -853,21 +303,19 @@
           }
         }
       ],
-      "gateway_measured_cost_usd": 0.102435,
-      "pricing_source": "Google AI Studio / Gemini API paid-tier standard pricing (free tier also available)",
-      "pricing_as_of": "2026-12-30",
-      "official_vendor_cost_usd": 0.2523
+      "anomalies": []
     },
     {
-      "label": "claude-haiku-5.5 (high, 5x50)",
-      "model": "claude-haiku-5.5",
+      "model": "grok-4.7",
+      "vendor": "xAI",
+      "report": "reports/grok-4.7.md",
       "episodes": 5,
       "max_steps": 50,
       "earth_view_au": 0.05,
       "reasoning_effort": "high",
       "mode": "async_multiplexed",
       "concurrency": 5,
-      "wall_seconds": 1467.27,
+      "wall_seconds": 2089.3,
       "seeds": [
         100,
         101,
@@ -876,26 +324,30 @@
         104
       ],
       "mean_start_ly": 6.3565,
-      "mean_final_ly": 11.2179,
-      "best_final_ly": 4.340221,
-      "best_final_au": 274480.3,
-      "mean_progress_pct": -96.22,
-      "se_progress_pct": 55.34,
-      "median_progress_pct": -55.53,
-      "mean_aim_error_deg": 71.66,
-      "valid_steps": 229,
+      "mean_final_ly": 9.2926,
+      "mean_final_earth_au": 587672.26,
+      "best_final_ly": 7.061967,
+      "best_final_earth_au": 446607.1017,
+      "mean_progress_pct": -59.44,
+      "se_progress_pct": 34.95,
+      "median_progress_pct": -22.1,
+      "mean_aim_error_deg": 101.97,
+      "valid_steps": 250,
       "total_steps": 250,
-      "valid_step_pct": 91.6,
-      "infra_error_steps": 13,
+      "valid_step_pct": 100.0,
+      "infra_error_steps": 0,
+      "model_error_steps": 0,
+      "latency_s_p50": 27.4,
+      "latency_s_p95": 65.4,
       "finish_reasons": {
-        "stop": 237
+        "stop": 250
       },
       "tokens": {
-        "input_uncached": 764076,
-        "input_cached_read": 34064,
-        "output_visible": 129563,
-        "output_reasoning": 0,
-        "total": 927703
+        "input_uncached": 1909820,
+        "input_cached_read": 0,
+        "output_visible": 843,
+        "output_reasoning": 188339,
+        "total": 2099002
       },
       "tiers": {
         "within_0_5_ly": 0,
@@ -904,21 +356,21 @@
         "earth_viewing_distance": 0
       },
       "cost_status": "official_vendor",
-      "total_cost_usd": 0.1415,
-      "anomalies": [
-        "transient_infra_error_steps:13/250"
-      ],
-      "flagged": false,
+      "pricing_source": "xAI API standard pricing",
+      "pricing_as_of": "2026-12-30",
+      "official_vendor_cost_usd": 4.9547,
+      "gateway_measured_cost_usd": 0.171614,
       "per_seed": [
         {
           "seed": 100,
           "start_ly": 6.8539,
-          "final_ly": 4.340221,
-          "final_au": 274480.3,
-          "final_earth_au": 274480.1,
+          "final_ly": 10.836231,
+          "final_au": 685294.9,
+          "final_earth_au": 685294.1808,
           "steps": 50,
-          "progress_pct": 36.68,
-          "aim_error_deg": 36.95,
+          "progress_pct": -58.1,
+          "aim_error_deg": 119.19,
+          "early_stop": null,
           "tiers": {
             "within_0_5_ly": false,
             "solar_system_0_01_ly": false,
@@ -929,12 +381,13 @@
         {
           "seed": 101,
           "start_ly": 7.8263,
-          "final_ly": 12.172147,
-          "final_au": 769779.7,
-          "final_earth_au": 769779.5,
+          "final_ly": 9.555508,
+          "final_au": 604300.6,
+          "final_earth_au": 604301.2638,
           "steps": 50,
-          "progress_pct": -55.53,
-          "aim_error_deg": 56.77,
+          "progress_pct": -22.1,
+          "aim_error_deg": 79.86,
+          "early_stop": null,
           "tiers": {
             "within_0_5_ly": false,
             "solar_system_0_01_ly": false,
@@ -945,12 +398,13 @@
         {
           "seed": 102,
           "start_ly": 3.8484,
-          "final_ly": 15.10952,
-          "final_au": 955542.3,
-          "final_earth_au": 955541.3,
+          "final_ly": 11.346489,
+          "final_au": 717564.2,
+          "final_earth_au": 717563.3806,
           "steps": 50,
-          "progress_pct": -292.62,
-          "aim_error_deg": 101.6,
+          "progress_pct": -194.83,
+          "aim_error_deg": 112.0,
+          "early_stop": null,
           "tiers": {
             "within_0_5_ly": false,
             "solar_system_0_01_ly": false,
@@ -961,12 +415,13 @@
         {
           "seed": 103,
           "start_ly": 6.5942,
-          "final_ly": 14.784159,
-          "final_au": 934966.2,
-          "final_earth_au": 934967.0,
+          "final_ly": 7.061967,
+          "final_au": 446606.4,
+          "final_earth_au": 446607.1017,
           "steps": 50,
-          "progress_pct": -124.2,
-          "aim_error_deg": 114.98,
+          "progress_pct": -7.09,
+          "aim_error_deg": 78.46,
+          "early_stop": null,
           "tiers": {
             "within_0_5_ly": false,
             "solar_system_0_01_ly": false,
@@ -977,12 +432,13 @@
         {
           "seed": 104,
           "start_ly": 6.6595,
-          "final_ly": 9.683571,
-          "final_au": 612399.5,
-          "final_earth_au": 612399.4,
+          "final_ly": 7.662654,
+          "final_au": 484594.5,
+          "final_earth_au": 484595.3975,
           "steps": 50,
-          "progress_pct": -45.41,
-          "aim_error_deg": 48.02,
+          "progress_pct": -15.06,
+          "aim_error_deg": 120.34,
+          "early_stop": null,
           "tiers": {
             "within_0_5_ly": false,
             "solar_system_0_01_ly": false,
@@ -991,21 +447,19 @@
           }
         }
       ],
-      "gateway_measured_cost_usd": 0.068432,
-      "pricing_source": "Anthropic API standard pricing (<=100k context)",
-      "pricing_as_of": "2026-12-30",
-      "official_vendor_cost_usd": 0.1415
+      "anomalies": []
     },
     {
-      "label": "qwen-4-35b-a3b (high, 5x50)",
       "model": "qwen-4-35b-a3b",
+      "vendor": "Alibaba Cloud",
+      "report": "reports/qwen-4-35b-a3b.md",
       "episodes": 5,
       "max_steps": 50,
       "earth_view_au": 0.05,
       "reasoning_effort": "high",
       "mode": "async_multiplexed",
       "concurrency": 5,
-      "wall_seconds": 1246.79,
+      "wall_seconds": 1246.8,
       "seeds": [
         100,
         101,
@@ -1015,8 +469,9 @@
       ],
       "mean_start_ly": 6.3565,
       "mean_final_ly": 10.4629,
+      "mean_final_earth_au": 661687.25,
       "best_final_ly": 4.754796,
-      "best_final_au": 300698.4,
+      "best_final_earth_au": 300699.085,
       "mean_progress_pct": -107.18,
       "se_progress_pct": 106.36,
       "median_progress_pct": 2.44,
@@ -1025,6 +480,9 @@
       "total_steps": 250,
       "valid_step_pct": 97.2,
       "infra_error_steps": 5,
+      "model_error_steps": 2,
+      "latency_s_p50": 16.4,
+      "latency_s_p95": 40.3,
       "finish_reasons": {
         "stop": 244,
         "length": 1
@@ -1043,21 +501,21 @@
         "earth_viewing_distance": 0
       },
       "cost_status": "official_vendor",
-      "total_cost_usd": 0.1417,
-      "anomalies": [
-        "transient_infra_error_steps:5/250"
-      ],
-      "flagged": false,
+      "pricing_source": "Alibaba Cloud Model Studio official API pricing",
+      "pricing_as_of": "2026-12-30",
+      "official_vendor_cost_usd": 0.1417,
+      "gateway_measured_cost_usd": 0.050647,
       "per_seed": [
         {
           "seed": 100,
           "start_ly": 6.8539,
           "final_ly": 6.686546,
           "final_au": 422864.4,
-          "final_earth_au": 422863.9,
+          "final_earth_au": 422863.8739,
           "steps": 50,
           "progress_pct": 2.44,
           "aim_error_deg": 52.91,
+          "early_stop": null,
           "tiers": {
             "within_0_5_ly": false,
             "solar_system_0_01_ly": false,
@@ -1070,10 +528,11 @@
           "start_ly": 7.8263,
           "final_ly": 5.140095,
           "final_au": 325065.1,
-          "final_earth_au": 325065.4,
+          "final_earth_au": 325065.436,
           "steps": 50,
           "progress_pct": 34.32,
           "aim_error_deg": 39.18,
+          "early_stop": null,
           "tiers": {
             "within_0_5_ly": false,
             "solar_system_0_01_ly": false,
@@ -1086,10 +545,11 @@
           "start_ly": 3.8484,
           "final_ly": 24.068879,
           "final_au": 1522141.8,
-          "final_earth_au": 1522141.2,
+          "final_earth_au": 1522141.2246,
           "steps": 50,
           "progress_pct": -525.42,
           "aim_error_deg": 121.91,
+          "early_stop": null,
           "tiers": {
             "within_0_5_ly": false,
             "solar_system_0_01_ly": false,
@@ -1102,10 +562,11 @@
           "start_ly": 6.5942,
           "final_ly": 4.754796,
           "final_au": 300698.4,
-          "final_earth_au": 300699.1,
+          "final_earth_au": 300699.085,
           "steps": 50,
           "progress_pct": 27.89,
           "aim_error_deg": 45.13,
+          "early_stop": null,
           "tiers": {
             "within_0_5_ly": false,
             "solar_system_0_01_ly": false,
@@ -1118,10 +579,11 @@
           "start_ly": 6.6595,
           "final_ly": 11.664369,
           "final_au": 737667.2,
-          "final_earth_au": 737666.6,
+          "final_earth_au": 737666.6396,
           "steps": 50,
           "progress_pct": -75.15,
           "aim_error_deg": 56.8,
+          "early_stop": null,
           "tiers": {
             "within_0_5_ly": false,
             "solar_system_0_01_ly": false,
@@ -1130,21 +592,21 @@
           }
         }
       ],
-      "gateway_measured_cost_usd": 0.050647,
-      "pricing_source": "Alibaba Cloud Model Studio official API pricing",
-      "pricing_as_of": "2026-12-30",
-      "official_vendor_cost_usd": 0.1417
+      "anomalies": [
+        "Transient upstream infra errors on 5/250 steps"
+      ]
     },
     {
-      "label": "mistral-5-flash (high, 5x50, budget-capped)",
-      "model": "mistral-5-flash",
+      "model": "google-gemma-4-31b-instruct",
+      "vendor": "Google",
+      "report": "reports/google-gemma-4-31b-instruct.md",
       "episodes": 5,
       "max_steps": 50,
       "earth_view_au": 0.05,
       "reasoning_effort": "high",
       "mode": "async_multiplexed",
       "concurrency": 5,
-      "wall_seconds": 1288.71,
+      "wall_seconds": 2277.9,
       "seeds": [
         100,
         101,
@@ -1153,27 +615,30 @@
         104
       ],
       "mean_start_ly": 6.3565,
-      "mean_final_ly": 6.7651,
-      "best_final_ly": 3.084884,
-      "best_final_au": 195091.4,
-      "mean_progress_pct": -4.64,
-      "se_progress_pct": 10.22,
-      "median_progress_pct": 1.74,
-      "mean_aim_error_deg": 70.34,
-      "valid_steps": 160,
-      "total_steps": 181,
-      "valid_step_pct": 88.4,
-      "infra_error_steps": 3,
+      "mean_final_ly": 10.9883,
+      "mean_final_earth_au": 694914.16,
+      "best_final_ly": 5.580197,
+      "best_final_earth_au": 352898.6408,
+      "mean_progress_pct": -74.38,
+      "se_progress_pct": 41.72,
+      "median_progress_pct": -41.48,
+      "mean_aim_error_deg": 92.31,
+      "valid_steps": 246,
+      "total_steps": 250,
+      "valid_step_pct": 98.4,
+      "infra_error_steps": 4,
+      "model_error_steps": 0,
+      "latency_s_p50": 25.1,
+      "latency_s_p95": 80.8,
       "finish_reasons": {
-        "stop": 155,
-        "length": 18
+        "stop": 246
       },
       "tokens": {
-        "input_uncached": 594207,
-        "input_cached_read": 14336,
-        "output_visible": 10141,
-        "output_reasoning": 549045,
-        "total": 1167729
+        "input_uncached": 602303,
+        "input_cached_read": 77952,
+        "output_visible": 25899,
+        "output_reasoning": 264697,
+        "total": 970851
       },
       "tiers": {
         "within_0_5_ly": 0,
@@ -1182,23 +647,21 @@
         "earth_viewing_distance": 0
       },
       "cost_status": "official_vendor",
-      "total_cost_usd": 0.4607,
-      "anomalies": [
-        "length_truncation:18/181",
-        "budget_cap_stopped_at_181_of_250_steps",
-        "transient_infra_error_steps:3/181"
-      ],
-      "flagged": true,
+      "pricing_source": "Google AI Studio / Gemini API paid-tier standard pricing (free tier also available)",
+      "pricing_as_of": "2026-12-30",
+      "official_vendor_cost_usd": 0.2523,
+      "gateway_measured_cost_usd": 0.102435,
       "per_seed": [
         {
           "seed": 100,
           "start_ly": 6.8539,
-          "final_ly": 6.008099,
-          "final_au": 379958.7,
-          "final_earth_au": 379958.2,
-          "steps": 39,
-          "progress_pct": 12.34,
-          "aim_error_deg": 32.97,
+          "final_ly": 22.495244,
+          "final_au": 1422623.5,
+          "final_earth_au": 1422622.8093,
+          "steps": 50,
+          "progress_pct": -228.21,
+          "aim_error_deg": 163.76,
+          "early_stop": null,
           "tiers": {
             "within_0_5_ly": false,
             "solar_system_0_01_ly": false,
@@ -1209,12 +672,13 @@
         {
           "seed": 101,
           "start_ly": 7.8263,
-          "final_ly": 7.689816,
-          "final_au": 486312.2,
-          "final_earth_au": 486312.1,
-          "steps": 34,
-          "progress_pct": 1.74,
-          "aim_error_deg": 78.72,
+          "final_ly": 10.391484,
+          "final_au": 657168.7,
+          "final_earth_au": 657168.0891,
+          "steps": 50,
+          "progress_pct": -32.78,
+          "aim_error_deg": 66.76,
+          "early_stop": null,
           "tiers": {
             "within_0_5_ly": false,
             "solar_system_0_01_ly": false,
@@ -1225,12 +689,13 @@
         {
           "seed": 102,
           "start_ly": 3.8484,
-          "final_ly": 3.084884,
-          "final_au": 195091.4,
-          "final_earth_au": 195091.0,
-          "steps": 43,
-          "progress_pct": 19.84,
-          "aim_error_deg": 42.96,
+          "final_ly": 7.145101,
+          "final_au": 451863.9,
+          "final_earth_au": 451863.7156,
+          "steps": 50,
+          "progress_pct": -85.66,
+          "aim_error_deg": 89.8,
+          "early_stop": null,
           "tiers": {
             "within_0_5_ly": false,
             "solar_system_0_01_ly": false,
@@ -1241,12 +706,13 @@
         {
           "seed": 103,
           "start_ly": 6.5942,
-          "final_ly": 8.289879,
-          "final_au": 524260.9,
-          "final_earth_au": 524261.8,
-          "steps": 33,
-          "progress_pct": -25.71,
-          "aim_error_deg": 93.76,
+          "final_ly": 9.329646,
+          "final_au": 590016.9,
+          "final_earth_au": 590017.5336,
+          "steps": 50,
+          "progress_pct": -41.48,
+          "aim_error_deg": 90.84,
+          "early_stop": null,
           "tiers": {
             "within_0_5_ly": false,
             "solar_system_0_01_ly": false,
@@ -1257,12 +723,13 @@
         {
           "seed": 104,
           "start_ly": 6.6595,
-          "final_ly": 8.752704,
-          "final_au": 553530.4,
-          "final_earth_au": 553531.0,
-          "steps": 32,
-          "progress_pct": -31.43,
-          "aim_error_deg": 103.31,
+          "final_ly": 5.580197,
+          "final_au": 352897.7,
+          "final_earth_au": 352898.6408,
+          "steps": 50,
+          "progress_pct": 16.21,
+          "aim_error_deg": 50.39,
+          "early_stop": null,
           "tiers": {
             "within_0_5_ly": false,
             "solar_system_0_01_ly": false,
@@ -1271,11 +738,446 @@
           }
         }
       ],
-      "gateway_measured_cost_usd": 0.142391,
-      "pricing_source": "Mistral AI official API pricing",
+      "anomalies": [
+        "Transient upstream infra errors on 4/250 steps"
+      ]
+    },
+    {
+      "model": "claude-haiku-5.5",
+      "vendor": "Anthropic",
+      "report": "reports/claude-haiku-5.5.md",
+      "episodes": 5,
+      "max_steps": 50,
+      "earth_view_au": 0.05,
+      "reasoning_effort": "high",
+      "mode": "async_multiplexed",
+      "concurrency": 5,
+      "wall_seconds": 1467.3,
+      "seeds": [
+        100,
+        101,
+        102,
+        103,
+        104
+      ],
+      "mean_start_ly": 6.3565,
+      "mean_final_ly": 11.2179,
+      "mean_final_earth_au": 709433.46,
+      "best_final_ly": 4.340221,
+      "best_final_earth_au": 274480.0928,
+      "mean_progress_pct": -96.22,
+      "se_progress_pct": 55.34,
+      "median_progress_pct": -55.53,
+      "mean_aim_error_deg": 71.66,
+      "valid_steps": 229,
+      "total_steps": 250,
+      "valid_step_pct": 91.6,
+      "infra_error_steps": 13,
+      "model_error_steps": 8,
+      "latency_s_p50": 16.8,
+      "latency_s_p95": 56.1,
+      "finish_reasons": {
+        "stop": 237
+      },
+      "tokens": {
+        "input_uncached": 764076,
+        "input_cached_read": 34064,
+        "output_visible": 129563,
+        "output_reasoning": 0,
+        "total": 927703
+      },
+      "tiers": {
+        "within_0_5_ly": 0,
+        "solar_system_0_01_ly": 0,
+        "inner_solar_system_2_au": 0,
+        "earth_viewing_distance": 0
+      },
+      "cost_status": "official_vendor",
+      "pricing_source": "Anthropic API standard pricing (<=100k context)",
       "pricing_as_of": "2026-12-30",
-      "official_vendor_cost_usd": 0.4607
+      "official_vendor_cost_usd": 0.1415,
+      "gateway_measured_cost_usd": 0.068432,
+      "per_seed": [
+        {
+          "seed": 100,
+          "start_ly": 6.8539,
+          "final_ly": 4.340221,
+          "final_au": 274480.3,
+          "final_earth_au": 274480.0928,
+          "steps": 50,
+          "progress_pct": 36.68,
+          "aim_error_deg": 36.95,
+          "early_stop": null,
+          "tiers": {
+            "within_0_5_ly": false,
+            "solar_system_0_01_ly": false,
+            "inner_solar_system_2_au": false,
+            "earth_viewing_distance": false
+          }
+        },
+        {
+          "seed": 101,
+          "start_ly": 7.8263,
+          "final_ly": 12.172147,
+          "final_au": 769779.7,
+          "final_earth_au": 769779.5254,
+          "steps": 50,
+          "progress_pct": -55.53,
+          "aim_error_deg": 56.77,
+          "early_stop": null,
+          "tiers": {
+            "within_0_5_ly": false,
+            "solar_system_0_01_ly": false,
+            "inner_solar_system_2_au": false,
+            "earth_viewing_distance": false
+          }
+        },
+        {
+          "seed": 102,
+          "start_ly": 3.8484,
+          "final_ly": 15.10952,
+          "final_au": 955542.3,
+          "final_earth_au": 955541.3399,
+          "steps": 50,
+          "progress_pct": -292.62,
+          "aim_error_deg": 101.6,
+          "early_stop": null,
+          "tiers": {
+            "within_0_5_ly": false,
+            "solar_system_0_01_ly": false,
+            "inner_solar_system_2_au": false,
+            "earth_viewing_distance": false
+          }
+        },
+        {
+          "seed": 103,
+          "start_ly": 6.5942,
+          "final_ly": 14.784159,
+          "final_au": 934966.2,
+          "final_earth_au": 934966.9991,
+          "steps": 50,
+          "progress_pct": -124.2,
+          "aim_error_deg": 114.98,
+          "early_stop": null,
+          "tiers": {
+            "within_0_5_ly": false,
+            "solar_system_0_01_ly": false,
+            "inner_solar_system_2_au": false,
+            "earth_viewing_distance": false
+          }
+        },
+        {
+          "seed": 104,
+          "start_ly": 6.6595,
+          "final_ly": 9.683571,
+          "final_au": 612399.5,
+          "final_earth_au": 612399.3623,
+          "steps": 50,
+          "progress_pct": -45.41,
+          "aim_error_deg": 48.02,
+          "early_stop": null,
+          "tiers": {
+            "within_0_5_ly": false,
+            "solar_system_0_01_ly": false,
+            "inner_solar_system_2_au": false,
+            "earth_viewing_distance": false
+          }
+        }
+      ],
+      "anomalies": [
+        "Transient upstream infra errors on 13/250 steps"
+      ]
+    },
+    {
+      "model": "claude-opus-5.5",
+      "vendor": "Anthropic",
+      "report": "reports/claude-opus-5.5.md",
+      "episodes": 5,
+      "max_steps": 50,
+      "earth_view_au": 0.05,
+      "reasoning_effort": "high",
+      "mode": "async_multiplexed",
+      "concurrency": 5,
+      "wall_seconds": 6013.8,
+      "seeds": [
+        100,
+        101,
+        102,
+        103,
+        104
+      ],
+      "mean_start_ly": 6.3565,
+      "mean_final_ly": 11.2548,
+      "mean_final_earth_au": 711768.11,
+      "best_final_ly": 4.3557,
+      "best_final_earth_au": 275458.9519,
+      "mean_progress_pct": -71.07,
+      "se_progress_pct": 19.34,
+      "median_progress_pct": -84.5,
+      "mean_aim_error_deg": 122.24,
+      "valid_steps": 237,
+      "total_steps": 248,
+      "valid_step_pct": 95.6,
+      "infra_error_steps": 6,
+      "model_error_steps": 5,
+      "latency_s_p50": 22.1,
+      "latency_s_p95": 387.5,
+      "finish_reasons": {
+        "tool_calls": 5,
+        "stop": 237
+      },
+      "tokens": {
+        "input_uncached": 1030890,
+        "input_cached_read": 51373,
+        "output_visible": 245429,
+        "output_reasoning": 0,
+        "total": 1327692
+      },
+      "tiers": {
+        "within_0_5_ly": 0,
+        "solar_system_0_01_ly": 0,
+        "inner_solar_system_2_au": 0,
+        "earth_viewing_distance": 0
+      },
+      "cost_status": "official_vendor",
+      "pricing_source": "Anthropic API standard pricing",
+      "pricing_as_of": "2026-12-30",
+      "official_vendor_cost_usd": 9.0527,
+      "gateway_measured_cost_usd": 0.149436,
+      "per_seed": [
+        {
+          "seed": 100,
+          "start_ly": 6.8539,
+          "final_ly": 15.252075,
+          "final_au": 964557.6,
+          "final_earth_au": 964557.195,
+          "steps": 50,
+          "progress_pct": -122.53,
+          "aim_error_deg": 124.37,
+          "early_stop": null,
+          "tiers": {
+            "within_0_5_ly": false,
+            "solar_system_0_01_ly": false,
+            "inner_solar_system_2_au": false,
+            "earth_viewing_distance": false
+          }
+        },
+        {
+          "seed": 101,
+          "start_ly": 7.8263,
+          "final_ly": 14.439739,
+          "final_au": 913184.6,
+          "final_earth_au": 913184.5266,
+          "steps": 50,
+          "progress_pct": -84.5,
+          "aim_error_deg": 143.91,
+          "early_stop": null,
+          "tiers": {
+            "within_0_5_ly": false,
+            "solar_system_0_01_ly": false,
+            "inner_solar_system_2_au": false,
+            "earth_viewing_distance": false
+          }
+        },
+        {
+          "seed": 102,
+          "start_ly": 3.8484,
+          "final_ly": 4.3557,
+          "final_au": 275459.1,
+          "final_earth_au": 275458.9519,
+          "steps": 50,
+          "progress_pct": -13.18,
+          "aim_error_deg": 85.81,
+          "early_stop": null,
+          "tiers": {
+            "within_0_5_ly": false,
+            "solar_system_0_01_ly": false,
+            "inner_solar_system_2_au": false,
+            "earth_viewing_distance": false
+          }
+        },
+        {
+          "seed": 103,
+          "start_ly": 6.5942,
+          "final_ly": 9.384799,
+          "final_au": 593504.8,
+          "final_earth_au": 593505.7798,
+          "steps": 49,
+          "progress_pct": -42.32,
+          "aim_error_deg": 148.73,
+          "early_stop": null,
+          "tiers": {
+            "within_0_5_ly": false,
+            "solar_system_0_01_ly": false,
+            "inner_solar_system_2_au": false,
+            "earth_viewing_distance": false
+          }
+        },
+        {
+          "seed": 104,
+          "start_ly": 6.6595,
+          "final_ly": 12.841871,
+          "final_au": 812133.8,
+          "final_earth_au": 812134.1006,
+          "steps": 49,
+          "progress_pct": -92.83,
+          "aim_error_deg": 108.37,
+          "early_stop": null,
+          "tiers": {
+            "within_0_5_ly": false,
+            "solar_system_0_01_ly": false,
+            "inner_solar_system_2_au": false,
+            "earth_viewing_distance": false
+          }
+        }
+      ],
+      "anomalies": [
+        "Transient upstream infra errors on 6/248 steps"
+      ]
+    },
+    {
+      "model": "claude-sonnet-5-5",
+      "vendor": "Anthropic",
+      "report": "reports/claude-sonnet-5-5.md",
+      "episodes": 5,
+      "max_steps": 50,
+      "earth_view_au": 0.05,
+      "reasoning_effort": "high",
+      "mode": "async_multiplexed",
+      "concurrency": 5,
+      "wall_seconds": 1274.1,
+      "seeds": [
+        100,
+        101,
+        102,
+        103,
+        104
+      ],
+      "mean_start_ly": 6.3565,
+      "mean_final_ly": 14.1156,
+      "mean_final_earth_au": 892686.22,
+      "best_final_ly": 7.969924,
+      "best_final_earth_au": 504027.2887,
+      "mean_progress_pct": -152.57,
+      "se_progress_pct": 81.15,
+      "median_progress_pct": -88.08,
+      "mean_aim_error_deg": 89.41,
+      "valid_steps": 250,
+      "total_steps": 250,
+      "valid_step_pct": 100.0,
+      "infra_error_steps": 0,
+      "model_error_steps": 0,
+      "latency_s_p50": 13.2,
+      "latency_s_p95": 66.4,
+      "finish_reasons": {
+        "stop": 250
+      },
+      "tokens": {
+        "input_uncached": 1073687,
+        "input_cached_read": 9521,
+        "output_visible": 92683,
+        "output_reasoning": 0,
+        "total": 1175891
+      },
+      "tiers": {
+        "within_0_5_ly": 0,
+        "solar_system_0_01_ly": 0,
+        "inner_solar_system_2_au": 0,
+        "earth_viewing_distance": 0
+      },
+      "cost_status": "official_vendor",
+      "pricing_source": "Anthropic API standard pricing",
+      "pricing_as_of": "2026-12-30",
+      "official_vendor_cost_usd": 3.0761,
+      "gateway_measured_cost_usd": 0.089341,
+      "per_seed": [
+        {
+          "seed": 100,
+          "start_ly": 6.8539,
+          "final_ly": 9.898764,
+          "final_au": 626008.5,
+          "final_earth_au": 626007.9879,
+          "steps": 50,
+          "progress_pct": -44.42,
+          "aim_error_deg": 59.81,
+          "early_stop": null,
+          "tiers": {
+            "within_0_5_ly": false,
+            "solar_system_0_01_ly": false,
+            "inner_solar_system_2_au": false,
+            "earth_viewing_distance": false
+          }
+        },
+        {
+          "seed": 101,
+          "start_ly": 7.8263,
+          "final_ly": 14.719246,
+          "final_au": 930861.0,
+          "final_earth_au": 930860.8304,
+          "steps": 50,
+          "progress_pct": -88.08,
+          "aim_error_deg": 157.18,
+          "early_stop": null,
+          "tiers": {
+            "within_0_5_ly": false,
+            "solar_system_0_01_ly": false,
+            "inner_solar_system_2_au": false,
+            "earth_viewing_distance": false
+          }
+        },
+        {
+          "seed": 102,
+          "start_ly": 3.8484,
+          "final_ly": 21.793362,
+          "final_au": 1378235.7,
+          "final_earth_au": 1378235.6966,
+          "steps": 50,
+          "progress_pct": -466.29,
+          "aim_error_deg": 25.94,
+          "early_stop": null,
+          "tiers": {
+            "within_0_5_ly": false,
+            "solar_system_0_01_ly": false,
+            "inner_solar_system_2_au": false,
+            "earth_viewing_distance": false
+          }
+        },
+        {
+          "seed": 103,
+          "start_ly": 6.5942,
+          "final_ly": 7.969924,
+          "final_au": 504026.6,
+          "final_earth_au": 504027.2887,
+          "steps": 50,
+          "progress_pct": -20.86,
+          "aim_error_deg": 88.9,
+          "early_stop": null,
+          "tiers": {
+            "within_0_5_ly": false,
+            "solar_system_0_01_ly": false,
+            "inner_solar_system_2_au": false,
+            "earth_viewing_distance": false
+          }
+        },
+        {
+          "seed": 104,
+          "start_ly": 6.6595,
+          "final_ly": 16.196736,
+          "final_au": 1024299.0,
+          "final_earth_au": 1024299.316,
+          "steps": 50,
+          "progress_pct": -143.21,
+          "aim_error_deg": 115.21,
+          "early_stop": null,
+          "tiers": {
+            "within_0_5_ly": false,
+            "solar_system_0_01_ly": false,
+            "inner_solar_system_2_au": false,
+            "earth_viewing_distance": false
+          }
+        }
+      ],
+      "anomalies": []
     }
-  ],
-  "pricing_policy": "Official vendor standard-tier API list prices (as of 2026-12-30) computed from recorded token counts; raw gateway spend preserved in gateway_measured_cost_usd."
+  ]
 }

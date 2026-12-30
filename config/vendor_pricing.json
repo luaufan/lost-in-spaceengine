@@ -18,6 +18,41 @@
       "output": 10.0,
       "source": "OpenAI API standard pricing (<=272k context)"
     },
+    "gpt-6.1-terra": {
+      "vendor": "OpenAI",
+      "input_uncached": 1.0,
+      "input_cached_read": 0.05,
+      "output": 5.0,
+      "source": "OpenAI API standard pricing (<=272k context)"
+    },
+    "claude-opus-5.5": {
+      "vendor": "Anthropic",
+      "input_uncached": 4.0,
+      "input_cached_read": 0.4,
+      "output": 20.0,
+      "source": "Anthropic API standard pricing"
+    },
+    "claude-sonnet-5-5": {
+      "vendor": "Anthropic",
+      "input_uncached": 2.0,
+      "input_cached_read": 0.2,
+      "output": 10.0,
+      "source": "Anthropic API standard pricing"
+    },
+    "claude-haiku-5.5": {
+      "vendor": "Anthropic",
+      "input_uncached": 0.1,
+      "input_cached_read": 0.01,
+      "output": 0.5,
+      "source": "Anthropic API standard pricing (<=100k context)"
+    },
+    "grok-4.7": {
+      "vendor": "xAI",
+      "input_uncached": 2.0,
+      "input_cached_read": 0.5,
+      "output": 6.0,
+      "source": "xAI API standard pricing"
+    },
     "deepseek-v4.1-flash-1214": {
       "vendor": "DeepSeek",
       "input_uncached": 0.3,
@@ -31,13 +66,6 @@
       "input_cached_read": 0.2,
       "output": 0.4,
       "source": "Google AI Studio / Gemini API paid-tier standard pricing (free tier also available)"
-    },
-    "claude-haiku-5.5": {
-      "vendor": "Anthropic",
-      "input_uncached": 0.1,
-      "input_cached_read": 0.01,
-      "output": 0.5,
-      "source": "Anthropic API standard pricing (<=100k context)"
     },
     "qwen-4-35b-a3b": {
       "vendor": "Alibaba Cloud",
