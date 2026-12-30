@@ -63,10 +63,11 @@ python3 se_bench.py run \
   --episodes 5 --concurrency 5 --max-steps 50 \
   --goal-tier earth_photo --cache-window 15 --watch-port 8766
 
-# 4. Watch, resume, replay, or re-score offline
+# 4. Watch, resume, replay, render smooth 1080p MP4, or re-score offline
 python3 se_bench.py watch runs/<run_id> --port 8766
 python3 se_bench.py run --agent openai --model gpt-6.2-sol --resume runs/<run_id> --retry-failed
 python3 se_bench.py replay runs/<run_id> --serve 8765
+python3 se_bench.py video runs/<run_id>/ep_00_seed100 --fps 30 --duration 18
 python3 se_bench.py rescore runs/<run_id>
 ```
 

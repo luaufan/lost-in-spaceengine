@@ -36,6 +36,7 @@ from .coords import (
 )
 from .env import REPO_ROOT, SpaceEngineEnv
 from .replay import write_batch_replay, write_episode_replay
+from .video import render_episode_video
 from .watcher import serve_watch_foreground, start_watch_server_background
 from .reporting import (
     LiveObserver,
@@ -1082,6 +1083,20 @@ def cmd_watch(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_video(args: argparse.Namespace) -> int:
+    target = pathlib.Path(args.path).resolve()
+    out = pathlib.Path(args.out).resolve() if args.out else None
+    render_episode_video(
+        ep_dir=target,
+        output_mp4=out,
+        fps=args.fps,
+        duration_s=args.duration,
+        display=args.display,
+        vram_mb=args.vram_mb,
+    )
+    return 0
+
+
 def cmd_panorama(args: argparse.Namespace) -> int:
     min_ly, max_ly, init_speed, diff_name = _resolve_difficulty(args)
     ts = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -1199,6 +1214,13 @@ def main() -> int:
     pw.add_argument("--port", type=int, default=8766, help="Loopback HTTP port (default: 8766)")
     pw.add_argument("--host", default="127.0.0.1", help="Bind address (default: 127.0.0.1)")
     pw.set_defaults(func=cmd_watch)
+
+    pv = sub.add_parser("video", help="Render a smooth 30fps 1080p MP4 flythrough of a saved episode")
+    pv.add_argument("path", help="Episode directory containing episode.json and actions.jsonl")
+    pv.add_argument("--out", default="", help="Output MP4 path (default: <ep_dir>/replay.mp4)")
+    pv.add_argument("--fps", type=int, default=30, help="Frame rate (default: 30)")
+    pv.add_argument("--duration", type=float, default=16.0, help="Target video duration in seconds (default: 16.0)")
+    pv.set_defaults(func=cmd_video)
 
     pp = sub.add_parser("panorama", help="Capture 6 directional 1080p frames from a seeded spawn point")
     pp.add_argument("--seed", type=int, default=42)
