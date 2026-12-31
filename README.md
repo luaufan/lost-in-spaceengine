@@ -18,11 +18,10 @@ All models ran on the same 5 deterministic spawns (`mean start = 6.357 ly`, `rea
 | [**`gpt-6.2-sol`**](reports/gpt-6.2-sol.md) | **5 / 5** | **5 / 5** | **19** | `0.02631 AU` | `81.6%` | `100.0%` | **`$1.23`** | **`12.2 m`** |
 | [**`gpt-6.2-astra`**](reports/gpt-6.2-astra.md) | **4 / 5** | **4 / 5** | **19** | **`0.00108 AU`** (`161k km`) | **`86.3%`** | `95.8%` | `$4.07` | `22.5 m` |
 | [**`gpt-6.1-terra`**](reports/gpt-6.1-terra.md) | 0 / 5 | **1 / 5** | 49 | `1.34539 AU` | `58.7%` | `100.0%` | `$3.54` | `25.8 m` |
-| [**`claude-opus-5.5`**](reports/claude-opus-5.5.md)\*\* | 0 / 5 | 0 / 5 | 50 | `297,315 AU` | `38.9%` | `70.0%` | `$11.84` | `40.3 m` |
 | [**`claude-sonnet-5-5`**](reports/claude-sonnet-5-5.md) | 0 / 5 | 0 / 5 | 50 | `1,046,783 AU` | `37.4%` | `96.8%` | `$10.95` | `39.7 m` |
+| [**`claude-opus-5.5`**](reports/claude-opus-5.5.md) | 0 / 5 | 0 / 5 | 50 | `1,181,570 AU` | `45.0%` | `95.4%` | `$16.49` | `100.2 m` |
 
 *\*Costs normalized to official vendor standard-tier API list prices as of `2026-12-30` from exact recorded token counts including cached reads (`config/vendor_pricing.json`).*
-*\*\*`claude-opus-5.5` experienced `70/250` (`28.0%`) upstream gateway infra-error steps (see [its report](reports/claude-opus-5.5.md)).*
 
 **Key findings:**
 - **Real multi-turn visual memory + compound turns transformed speed and accuracy:** `gpt-6.2-sol` went **5/5** on the strict `earth_photo` goal in **`12.2 min`** (median `19` steps, `$1.23` official vendor cost, `81.6%` cache hit), `gpt-6.2-astra` hit **4/5** down to **`0.00108 AU` (`161,500 km`, filling `10%` of the unzoomed 45° FOV)** with `86.3%` cache hit, and `gpt-6.1-terra` reached the inner Solar System (`1.35 AU` on `seed 103`).
