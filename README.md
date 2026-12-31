@@ -19,7 +19,7 @@ All models ran on the same 5 deterministic spawns (`mean start = 6.357 ly`, `rea
 | [**`gpt-6.2-astra`**](reports/gpt-6.2-astra.md) | **4 / 5** | **4 / 5** | **19** | **`0.00108 AU`** (`161k km`) | **`86.3%`** | `95.8%` | `$4.07` | `22.5 m` |
 | [**`gpt-6.1-terra`**](reports/gpt-6.1-terra.md) | 0 / 5 | **1 / 5** | 49 | `1.34539 AU` | `58.7%` | `100.0%` | `$3.54` | `25.8 m` |
 | [**`claude-sonnet-5-5`**](reports/claude-sonnet-5-5.md) | 0 / 5 | 0 / 5 | 50 | `1,046,783 AU` | `37.4%` | `96.8%` | `$10.95` | `39.7 m` |
-| [**`claude-opus-5.5`**](reports/claude-opus-5.5.md) | 0 / 5 | 0 / 5 | 50 | `1,181,570 AU` | `45.0%` | `95.4%` | `$16.49` | `100.2 m` |
+| [**`claude-opus-5.5`**](reports/claude-opus-5.5.md) | 0 / 5 | 0 / 5 | 49 | `1,181,570 AU` | `45.0%` | `98.8%` | `$16.49` | `100.2 m` |
 
 *\*Costs normalized to official vendor standard-tier API list prices as of `2026-12-30` from exact recorded token counts including cached reads (`config/vendor_pricing.json`).*
 
