@@ -292,7 +292,9 @@ async def run_episode_multiplexed(
     )
 
     try:
-        for step in range(max_steps):
+        step = 0
+        turns_used = 0
+        while turns_used < max_steps:
             if stop_event is not None and stop_event.is_set():
                 episode_status = "interrupted"
                 early_stop_reason = "interrupted"
@@ -316,7 +318,7 @@ async def run_episode_multiplexed(
             cur_speed = pose.velocity_ly_s
             cur_fov = pose.fov_deg
             meta = {
-                "step": step,
+                "step": turns_used,
                 "max_steps": max_steps,
                 "speed_ly_s": cur_speed,
                 "fov_deg": cur_fov,
@@ -327,7 +329,7 @@ async def run_episode_multiplexed(
 
             t_act = time.time()
             try:
-                action = await agent.act_async(frame_path, step, meta, history)
+                action = await agent.act_async(frame_path, turns_used, meta, history)
             except asyncio.CancelledError:
                 episode_status = "interrupted"
                 early_stop_reason = "interrupted"
@@ -339,6 +341,7 @@ async def run_episode_multiplexed(
                 step_cost = float((err_meta.get("usage") or {}).get("estimated_cost") or 0.0)
                 record = {
                     "step": step,
+                    "turn": turns_used,
                     "timestamp_utc": utc_now_iso(),
                     "frame": frame_path.name,
                     "frame_diff_from_prev": diff,
@@ -374,11 +377,14 @@ async def run_episode_multiplexed(
                         dist_earth_au=round(pre_earth_au, 5),
                     )
                 needs_render = False
+                step += 1
+                if not is_infra:
+                    turns_used += 1
                 sig = f"err:{record['error_kind']}"
                 consecutive_stuck = consecutive_stuck + 1 if sig == last_stuck_sig else 1
                 last_stuck_sig = sig
                 print(
-                    f"  [seed={spawn.seed}] step {step:02d}: {record['error_kind']} ({agent_s:.1f}s): {exc}",
+                    f"  [seed={spawn.seed}] step {step - 1:02d} (turn {turns_used}/{max_steps}): {record['error_kind']} ({agent_s:.1f}s): {exc}",
                     flush=True,
                 )
                 if is_infra and consecutive_stuck >= 5:
@@ -390,6 +396,8 @@ async def run_episode_multiplexed(
                     break
                 continue
             agent_s = time.time() - t_act
+            step += 1
+            turns_used += 1
 
             try:
                 pose, exec_res, needs_render = apply_pose_action(pose, action)
